@@ -1,98 +1,94 @@
 # Astral R&D — Virtual Vector Calculus Laboratory
 
-**Technical Bulletin #34 · Version 0.2 · 12 December 2026**  
-**Status: working educational prototype — not independently peer reviewed**
+**Technical Bulletin #34 · Version 0.3 · 12 December 2026**  
+**Status: eleven interactive educational prototypes — awaiting independent academic review**
 
-![Preview of the Astral R&D Vector Calculus Laboratory](docs/reference-mockup.webp)
+![Experiment 9 — Stokes' theorem](docs/v0.3-stokes.png)
 
-An experimental, friendly introduction to vector calculus for first-year university physics and mathematics students. Inspired by classic mid-century educational instruments: **Explore · Experiment · Understand**.
+**Explore · Experiment · Understand.** A free, offline-capable mathematical laboratory for first-year physics students and independent learners returning to calculus. The project keeps its distinctive mid-century Astral R&D educational-instrument appearance.
 
-## What's new in V0.2 — complete first-draft textbook
+## Try it online
 
-The **Theory** tab is now an actual book, not a set of experiment links. It opens at **Foundations F1** and offers four gentle prerequisite lessons for those returning to mathematics after many years:
+**[Open the live laboratory](https://astralrandd.github.io/vector-lab/)** — published from the `main` branch using GitHub Pages. If GitHub is still processing an update, the site may briefly display the previous version.
 
-1. Coordinates, numbers and graphs
-2. Equations, functions and graphs
-3. Slopes and derivatives
-4. Areas, integrals and partial derivatives
+For a completely offline experience, **download the project as a ZIP**, extract it and double-click `offline.html`. Nothing needs to be installed and no account is needed.
 
-These lead to **all eleven** core vector-calculus chapters, from Scalars and Vectors to Maxwell's Equations. Every lesson includes a plain-English narrative, illustrated figures where helpful, explained notation, a worked example, a question with hidden answer, and chapter navigation. Chapters 6–11 are **written lessons**, not yet interactive simulators.
+## Version 0.3: eleven interactive experiments
 
-The entire book is also available as **[`textbook.html`](textbook.html)** for continuous reading or **Print / Save as PDF**. The self-contained **`offline.html`** includes the book as well as the experiments.
+| No. | Subject | Interactive apparatus |
+| ---: | --- | --- |
+| 1 | Scalars and vectors | Vector components, resultant and dot product |
+| 2 | Vector fields | Draggable vector probe, six fields and streamlines |
+| 3 | Gradient | Four scalar maps and live gradient arrows |
+| 4 | Divergence | Moveable flux box, boundary flux and local divergence |
+| 5 | Curl | Animated ideal paddle wheel, angular velocity = curl/2 |
+| 6 | **Line integrals** | **Draw a piecewise-linear path, reverse it, close it or choose a circle. Live numerical integral** |
+| 7 | **Surface integrals** | **Tilt a finite 3D patch and calculate oriented flux through its actual area** |
+| 8 | **Gauss's theorem** | **Inspect a closed 3D cube: six outward face fluxes against divergence × volume** |
+| 9 | **Stokes' theorem** | **Compare independent boundary and surface quadratures for circles and squares** |
+| 10 | **Laplacian** | **Four exact, evolving 2D heat-equation solutions and local ∂T/∂t** |
+| 11 | **Maxwell's equations** | **Four idealized 3D analytic examples, displayed as 2D slices and checked term-by-term** |
 
-**Publication:** once GitHub Pages is enabled via repository **Settings → Pages → Deploy from a branch → `main` → `/(root)` → Save**, the public site is expected at `https://astralrandd.github.io/vector-lab/`. This README link is *not* proof that Pages is enabled or deployed.
+### Accompanying textbook
 
-## Open the working prototype
+Select **Theory** for fifteen first-draft lessons: **four foundations lessons** (coordinates, graphs, algebraic functions, derivatives, integrals and partial derivatives) followed by **chapters 1–11** through Maxwell's equations. There are worked examples, questions with revealable answers, and links to the related experiments. `textbook.html` is the continuous printable edition.
 
-**The easy way:** download the project ZIP, extract it, and double-click **`offline.html`**. This completely self-contained file needs only a modern web browser. It does not need internet access, a server, an account, or any additional software.
+### Exercises
 
-The editable developer version is `index.html` + `styles.css` + `app.mjs` + `math-core.mjs` + `theory-content.mjs` + `assets/retro-guide.svg`. Browser security settings sometimes prevent local JavaScript module imports, so run it using a local web server:
+There are currently eight randomised numerical exercise templates with hints, feedback and worked solutions. This is a prototype question bank, **not a complete examination system**. Scores exist only for the current browser session.
+
+## Scientific interpretation and limits
+
+The goal is to show mathematics, **not just pictures that look plausible**:
+
+- The six new instruments use separate pure functions in `advanced-core.mjs`, with an independent set of numerical tests.
+- Experiment 7 works with a true **3D** oriented planar patch in a uniform field.
+- Experiment 8 uses a true **3D** cube, not a 2D cartoon of the divergence theorem.
+- Experiment 9 illustrates the planar special case of Stokes' theorem. Its numerical boundary circulation and curl-area integral are computed independently, so a small residual from quadrature is expected.
+- Experiment 10 uses four exact time-dependent solutions to **∂T/∂t = α∇²T** on an unbounded 2D plane: bowl, plane, Gaussian hill and sinusoidal ripple. It does **not** model arbitrary thermal boundary conditions.
+- Experiment 11 uses **idealised, mathematically consistent 3D fields** in **normalised units, ε₀ = μ₀ = 1**. The plots show a `z = 0` cross-section. They do not constitute a full Maxwell/EM-wave solver or a model of a finite antenna or charge distribution.
+- The original curl wheel uses **angular velocity = half the curl**, not curl itself.
+
+All materials remain draft educational content and have **not** been externally peer-reviewed. More edge-case checking, screen-reader testing, real pedagogical review and an extension of the exercise bank are priorities.
+
+## Installation and files
+
+For offline students: double-click **`offline.html`**.
+
+For developers: because the modular source uses JavaScript ES modules, serve the directory using e.g.:
 
 ```sh
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000/`. On Windows, use `py -m http.server 8000` if `python` is unavailable. You can also host the project as a static website using GitHub Pages (Settings → Pages → Deploy from a branch → main / root). **GitHub Pages is not automatically enabled by adding these files.**
-
-## Laboratory contents
-
-| No. | Topic | V0.1 status |
-|---:|---|---|
-| 1 | Scalars and vectors | **Interactive**: vector lengths, angles, sum, dot product |
-| 2 | Vector fields | **Interactive**: 6 fields, drag probe, streamlines |
-| 3 | Gradient | **Interactive**: 4 scalar fields, gradients and Laplacians |
-| 4 | Divergence | **Interactive**: local divergence and numerical square flux |
-| 5 | Curl | **Interactive**: animated paddle wheel, curl and circulation |
-| 6 | Line integrals | Full first-draft theory chapter; interactive apparatus planned |
-| 7 | Surface integrals | Full first-draft theory chapter; interactive apparatus planned |
-| 8 | Gauss’s theorem | Full first-draft theory chapter; interactive apparatus planned |
-| 9 | Stokes’ theorem | Full first-draft theory chapter; interactive apparatus planned |
-| 10 | Laplacian | Full first-draft theory chapter; interactive apparatus planned |
-| 11 | Maxwell’s equations | Full first-draft theory chapter; interactive apparatus planned |
-
-There are also five navigation tabs (Home, Experiments, Theory, Exercises, Help), a full first-draft 15-lesson textbook and eight templates for randomised numerical questions, with checked answers, hints and worked solutions. This is an **early exercise system**, not yet a comprehensive examination service.
-
-## Important mathematical points
-
-- The 2D scalar curl of `v=(−ky,kx)` is `2k`; its local divergence is zero. The angular velocity of a *small ideal paddle wheel* is **`curl/2 = k`**, not `curl`.
-- A shear flow can have nonzero curl even when its streamlines are straight.
-- Gradient, divergence and curl calculations use **analytic expressions**, not decorative animations. Outward flux and circulation are also independently computed by numerical line integration.
-- The numerical flux/circulation comparison is a finite-square approximation to the local derivative; it is exact to rounding for constant derivatives, not necessarily at all points for more complicated fields.
-- The speed colour scale is qualitative, normalised for display; it is not a universal physical velocity calibration.
-- Although this version uses 2D plots, Maxwell’s equations and full three-dimensional vector calculus are not reduced to 2D in the theory notes.
-
-## Testing
-
-The mathematical engine is independent of the user interface. With Node.js 18 or later installed, run:
-
-```sh
-node --test tests/math.test.mjs
-```
-
-The tests check finite-difference derivatives, analytic gradient/curl/divergence, the half-curl angular velocity, Gauss flux, Stokes circulation, and vector operations. The source has also been checked for JavaScript syntax. **External peer review and a full multi-browser visual/accessibility audit remain to be done.**
-
-## Controls
-
-Use the left menu to choose an experiment. For experiments 2–5, drag the marker on the plotting area to change its position. The plotting area also accepts arrow keys when focused. Adjust field strength, select alternative functions and toggle vector arrows or streamlines. Experiment 1 uses four sliders. Select Exercises for randomised questions.
-
-## Structure
+Then open `http://localhost:8000/`.
 
 ```text
-index.html           Modular developer front end
-styles.css           Visual styling inspired by the reference illustration
-app.mjs              Interactive canvas renderer and user interface
-theory-content.mjs   Four foundations lessons and chapters 1–11
-textbook.html        Printable standalone edition of the complete book
-math-core.mjs        Analytic mathematics and independent numerical integrators
-offline.html         All-in-one, double-click-to-open edition
-assets/retro-guide.svg   Cropped retro illustration from project concept artwork
-docs/TB-34.md        Technical bulletin and roadmap
-docs/reference-mockup.webp  Original appearance target
-tests/math.test.mjs  Mathematical unit tests
+index.html               GitHub Pages / modular website
+styles.css               Responsive Astral blue-and-cream design
+app.mjs                  Original experiments 1–5, textbook & exercises
+math-core.mjs            Original analytic vector-field mathematics
+advanced-labs.mjs        Experiments 6–11, interaction and canvas drawings
+advanced-core.mjs        Independently testable advanced mathematics
+theory-content.mjs       All 15 textbook lessons
+textbook.html            Continuous printable companion textbook
+offline.html             Single-file offline edition (generated)
+make_offline.py          Regenerate offline.html from the modular code
+assets/retro-guide.svg   Original mid-century guide illustration
+docs/TB-34.md            Technical Bulletin, mathematics and limitations
+docs/reference-mockup.webp  Design concept image
+tests/math.test.mjs      V0.1 core tests
+tests/advanced.test.mjs  V0.3 core tests
 ```
 
-## Current limitations and next revisions
+On a machine with Node.js 18 or newer, run the tests with:
 
-The reference image is a **design target**, not a claim of perfect pixel-for-pixel equivalence. The V0.1 application recreates its general typography, masthead, sidebar, experimental plot, controls, calculations and vintage graphic. More refinements, mathematical review, interactive topics 6–11, more advanced textbook exercises and graded examination facilities are future work.
+```sh
+node --test tests/*.test.mjs
+```
 
-Designed and maintained by Astral R&D with AI development assistance. Project owner to confirm the eventual software/content licence before external reuse or redistribution; public visibility alone does not confer a copyright licence.
+A local headless Chromium smoke test was run for **all eleven** experiments with no JavaScript errors, in addition to **19 passing mathematical unit tests**. This is not a claim of exhaustive browser or physics validation.
+
+**Licence:** this public GitHub repository does **not** yet have a declared open-source licence. The project owner will choose licence terms for the software, artwork and textbook before third-party redistribution.
+
+Created by Astral R&D with AI development assistance. The aim is to use artificial intelligence to develop **human** intelligence.
