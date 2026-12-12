@@ -26,7 +26,7 @@ The entire book is also available as **[`textbook.html`](textbook.html)** for co
 
 **The easy way:** download the project ZIP, extract it, and double-click **`offline.html`**. This completely self-contained file needs only a modern web browser. It does not need internet access, a server, an account, or any additional software.
 
-The editable developer version is `index.html` + `styles.css` + `app.mjs` + `math-core.mjs` + `assets/retro-guide.svg`. Browser security settings sometimes prevent local JavaScript module imports, so run it using a local web server:
+The editable developer version is `index.html` + `styles.css` + `app.mjs` + `math-core.mjs` + `theory-content.mjs` + `assets/retro-guide.svg`. Browser security settings sometimes prevent local JavaScript module imports, so run it using a local web server:
 
 ```sh
 python -m http.server 8000
@@ -43,12 +43,12 @@ Then open `http://localhost:8000/`. On Windows, use `py -m http.server 8000` if 
 | 3 | Gradient | **Interactive**: 4 scalar fields, gradients and Laplacians |
 | 4 | Divergence | **Interactive**: local divergence and numerical square flux |
 | 5 | Curl | **Interactive**: animated paddle wheel, curl and circulation |
-| 6 | Line integrals | Theory preview |
-| 7 | Surface integrals | Theory preview |
-| 8 | Gauss’s theorem | Theory preview |
-| 9 | Stokes’ theorem | Theory preview |
-| 10 | Laplacian | Theory preview; calculation is also available in Experiment 3 |
-| 11 | Maxwell’s equations | Theory preview |
+| 6 | Line integrals | Full first-draft theory chapter; interactive apparatus planned |
+| 7 | Surface integrals | Full first-draft theory chapter; interactive apparatus planned |
+| 8 | Gauss’s theorem | Full first-draft theory chapter; interactive apparatus planned |
+| 9 | Stokes’ theorem | Full first-draft theory chapter; interactive apparatus planned |
+| 10 | Laplacian | Full first-draft theory chapter; interactive apparatus planned |
+| 11 | Maxwell’s equations | Full first-draft theory chapter; interactive apparatus planned |
 
 There are also five navigation tabs (Home, Experiments, Theory, Exercises, Help), a full first-draft 15-lesson textbook and eight templates for randomised numerical questions, with checked answers, hints and worked solutions. This is an **early exercise system**, not yet a comprehensive examination service.
 
