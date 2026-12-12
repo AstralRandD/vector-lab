@@ -3,7 +3,7 @@
 **Technical Bulletin #34 · Version 0.3 · 12 December 2026**  
 **Status: eleven interactive educational prototypes — awaiting independent academic review**
 
-![Experiment 9 — Stokes' theorem](docs/v0.3-stokes.png)
+![Astral R&D vector calculus laboratory concept artwork](docs/reference-mockup.webp)
 
 **Explore · Experiment · Understand.** A free, offline-capable mathematical laboratory for first-year physics students and independent learners returning to calculus. The project keeps its distinctive mid-century Astral R&D educational-instrument appearance.
 
