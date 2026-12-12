@@ -26,13 +26,27 @@
 @media(max-width:600px){.lesson-content{padding:17px}.lesson-content h2{font-size:26px}.lesson-lead{font-size:17px}.home-actions{justify-content:flex-start}.lesson-pagination{display:block}.lesson-pagination button{max-width:100%;width:100%;margin:6px 0}}
 @media print{.masthead,.sidebar,.site-footer,.book-toc,.textbook-tools,.lesson-actions,.lesson-pagination{display:none!important}.app-frame{display:block}.lesson-content{box-shadow:none;border:0}.lesson-section{break-inside:avoid}}
 
+/* TB #34 V0.3 — six new physical and mathematical instruments */
+.advanced-workspace{grid-template-columns:minmax(430px,1.7fr) minmax(250px,1fr) minmax(230px,.95fr)}
+.advanced-workspace .lab-buttons{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 4px}
+.advanced-workspace .lab-buttons .mini-button{font-size:12px;padding:7px 9px}
+.advanced-workspace .lab-math{font-family:Georgia,serif;font-size:18px;line-height:1.8;overflow-wrap:anywhere}
+.advanced-workspace .panel-body .math-formula{font-size:18px}
+.advanced-workspace .panel-body p.note{line-height:1.5}
+.advanced-workspace .plot-caption{font-size:12px;line-height:1.45}
+.advanced-workspace #advanced-canvas{touch-action:none;cursor:crosshair}
+.lab-disclaimer{background:#ffefd0;padding:11px 15px;border:1px solid #ebd8a8;border-radius:8px;color:#695024;line-height:1.5;font-size:12px;margin:17px 0}
+@media(max-width:1250px){.advanced-workspace{grid-template-columns:minmax(350px,1.5fr) minmax(230px,1fr)}.advanced-workspace .panel-col:last-child{grid-column:2}}
+@media(max-width:980px){.advanced-workspace{display:block}.advanced-workspace .panel-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+@media(max-width:700px){.advanced-workspace .panel-col{display:block}.advanced-workspace{display:block}.advanced-workspace .plot-frame{max-width:100%}}
+
 </style>
 </head>
 <body>
   <header class="masthead">
     <div class="brand">
       <div class="brand-emblem" aria-hidden="true"><span>✦</span><i></i></div>
-      <div><div class="brand-name">ASTRAL R&amp;D</div><div class="brand-subtitle">Educational Laboratories <span class="build-tag">TB #34 · V0.2</span></div></div>
+      <div><div class="brand-name">ASTRAL R&amp;D</div><div class="brand-subtitle">Educational Laboratories <span class="build-tag">TB #34 · V0.3</span></div></div>
     </div>
     <div class="header-right">
       <div class="course-name">Virtual Laboratory — Vector Calculus</div>
@@ -54,6 +68,7 @@
   </div>
   <footer class="site-footer">ASTRAL R&amp;D · Technical Bulletin #34 · Educational software prototype · Free to explore · Runs locally without an account</footer>
   <script type="module">
+// == math-core.mjs ==
 /** Astral R&D TB #34 — small, dependency-free mathematical engine. */
 const EPS = 1e-9;
 const fmt = (v, digits = 2) => Math.abs(v) < 0.5 * 10 ** (-digits) ? (0).toFixed(digits) : Number(v).toFixed(digits);
@@ -142,6 +157,117 @@ function rk4(type,p,h,k=1){
 }
 function approximately(a,b,tol=1e-5){return Math.abs(a-b)<=tol}
 
+// == advanced-core.mjs ==
+/** TB #34 V0.3 — independently testable mathematics for experiments 6–11.
+ * All numerical experiments use explicitly declared toy/idealised fields.
+ */
+
+const fnum=(x,n=3)=>Math.abs(x)<.5*10**(-n)?(0).toFixed(n):x.toFixed(n);
+const sq=x=>x*x;
+const signedArea=points=>points.reduce((a,p,i)=>{const q=points[(i+1)%points.length];return a+(p.x*q.y-q.x*p.y)/2},0);
+function pathPoints(shape='circle',cx=0,cy=0,r=1,n=192){
+ if(shape==='square')return [{x:cx-r,y:cy-r},{x:cx+r,y:cy-r},{x:cx+r,y:cy+r},{x:cx-r,y:cy+r}];
+ return Array.from({length:n},(_,i)=>({x:cx+r*Math.cos(2*Math.PI*i/n),y:cy+r*Math.sin(2*Math.PI*i/n)}));
+}
+/** Piecewise-linear midpoint quadrature (subdivide each segment to improve nonlinear accuracy). */
+function lineIntegral(type,points,k=1,closed=false,subdivisions=12){
+ if(points.length<2)return 0;
+ let sum=0;const count=closed?points.length:points.length-1;
+ for(let i=0;i<count;i++){
+  const p=points[i],q=points[(i+1)%points.length],dx=(q.x-p.x)/subdivisions,dy=(q.y-p.y)/subdivisions;
+  for(let j=0;j<subdivisions;j++){
+   const v=fieldAt(type,p.x+(j+.5)*dx,p.y+(j+.5)*dy,k);
+   sum+=v.x*dx+v.y*dy;
+  }
+ }
+ return sum;
+}
+/** Flux through finite planar square in 3D, rotated about y by theta. */
+function patchFlux(field,side,thetaDeg,scale=1){
+ const theta=thetaDeg*Math.PI/180,n={x:Math.sin(theta),y:0,z:Math.cos(theta)};
+ const flux=(field.x*n.x+field.y*n.y+field.z*n.z)*side*side*scale;
+ return {normal:n,area:side*side,flux,field:{x:field.x*scale,y:field.y*scale,z:field.z*scale}};
+}
+const cubeFields={
+ source:{label:'Radial source',coeff:[1,1,1],desc:'Positive divergence: net outward flux.'},
+ sink:{label:'Radial sink',coeff:[-1,-1,-1],desc:'Negative divergence: net inward flux.'},
+ saddle:{label:'Stretch / compression',coeff:[1,-1,0],desc:'Nonzero field, but zero total flux.'},
+ solenoidal:{label:'Divergence-free stretch',coeff:[0,1,-1],desc:'Opposing directions cancel in the total.'}
+};
+/** True 3D divergence theorem for F=(ax,by,cz), integrated on all six cube faces. */
+function cubeGauss(kind='source',side=1,scale=1,center={x:0,y:0,z:0}){
+ const [a,b,c]=cubeFields[kind].coeff.map(v=>v*scale),half=side/2,A=side*side;
+ const xp=a*(center.x+half)*A,xm=-a*(center.x-half)*A;
+ const yp=b*(center.y+half)*A,ym=-b*(center.y-half)*A;
+ const zp=c*(center.z+half)*A,zm=-c*(center.z-half)*A;
+ const faces=[xp,xm,yp,ym,zp,zm];
+ return {faces,divergence:a+b+c,volume:side**3,flux:faces.reduce((x,y)=>x+y,0),volumeIntegral:(a+b+c)*side**3,coeff:[a,b,c]};
+}
+/** 2D Stokes case: S lies in xy plane, and boundary orientation defines normal. */
+function areaCurlIntegral(type,shape,cx,cy,r,k=1,orientation=1,steps=56){
+ let sum=0;
+ if(shape==='square'){
+  const delta=2*r/steps,area=delta**2;
+  for(let i=0;i<steps;i++)for(let j=0;j<steps;j++)sum+=curl(type,cx-r+(i+.5)*delta,cy-r+(j+.5)*delta,k)*area;
+ }else{
+  // Polar midpoint cells of equal area; u=rho^2/R^2 gives uniform area weighting.
+  const angles=steps*2,R2=r*r,cellArea=Math.PI*R2/(steps*angles);
+  for(let i=0;i<steps;i++)for(let j=0;j<angles;j++){
+   const rho=r*Math.sqrt((i+.5)/steps),phi=2*Math.PI*(j+.5)/angles;
+   sum+=curl(type,cx+rho*Math.cos(phi),cy+rho*Math.sin(phi),k)*cellArea;
+  }
+ }
+ return sum*orientation;
+}
+function stokesCompare(type,shape,cx,cy,r,k=1,orientation=1){
+ const points=pathPoints(shape,cx,cy,r,shape==='square'?4:640);
+ const oriented=orientation===1?points:points.slice().reverse();
+ const circulation=lineIntegral(type,oriented,k,true,16);
+ const curlFlux=areaCurlIntegral(type,shape,cx,cy,r,k,orientation);
+ return {circulation,curlFlux,residual:circulation-curlFlux,area:shape==='square'?4*r*r:Math.PI*r*r,points:oriented};
+}
+/** Exact solutions of 2D heat equation dT/dt = alpha * Laplacian(T) on the infinite plane. */
+function heatField(type,x,y,alpha=.3,t=0){
+ const r2=x*x+y*y;
+ let temperature,laplacian,gradient;
+ if(type==='bowl'){temperature=r2+4*alpha*t;laplacian=4;gradient={x:2*x,y:2*y};}
+ else if(type==='plane'){temperature=x+y/2;laplacian=0;gradient={x:1,y:.5};}
+ else if(type==='hill'){
+  const w=1+2*alpha*t;temperature=Math.exp(-r2/(2*w))/w;
+  laplacian=temperature*(r2/w**2-2/w);gradient={x:-x*temperature/w,y:-y*temperature/w};
+ }else if(type==='ripple'){
+  temperature=Math.exp(-2*alpha*t)*Math.sin(x)*Math.cos(y);
+  laplacian=-2*temperature;
+  gradient={x:Math.exp(-2*alpha*t)*Math.cos(x)*Math.cos(y),y:-Math.exp(-2*alpha*t)*Math.sin(x)*Math.sin(y)};
+ }else throw Error('Unknown temperature pattern');
+ return {temperature,laplacian,gradient,rate:alpha*laplacian};
+}
+const maxwellCases={
+ electric:{label:'Gauss — electric field',formula:'∇·E = ρ/ε₀',description:'An ideal uniform charge density. In three dimensions E = (k/3)(x,y,z). Its 3D divergence is k.'},
+ magnetic:{label:'Gauss — magnetism',formula:'∇·B = 0',description:'A swirling magnetic field has no magnetic sources or sinks. Here B = (−ky/2,kx/2,0).'},
+ faraday:{label:'Faraday’s induction',formula:'∇×E = −∂B/∂t',description:'A uniform Bz that increases at rate k induces a clockwise circulating electric field.'},
+ ampere:{label:'Ampère–Maxwell',formula:'∇×B = μ₀J + μ₀ε₀ ∂E/∂t',description:'A changing uniform Ez creates circulating B. Here J=0 and μ₀=ε₀=1.'}
+};
+/** Dimensionless, exact 3D field solutions at the z=0 cross-section.
+ * The parameter k is the source or time derivative; mu0=eps0=1 by convention. */
+function maxwellModel(kind='faraday',x=0,y=0,t=0,k=1){
+ if(kind==='electric'){
+  const E={x:k*x/3,y:k*y/3,z:0},B={x:0,y:0,z:0};
+  return {E,B,observed:k,expected:k,law:'∇·E = ρ/ε₀',explain:`3D divergence = ${fnum(k)}; the omitted z derivative supplies one third of it.`};
+ }
+ if(kind==='magnetic'){
+  return {E:{x:0,y:0,z:0},B:{x:-k*y/2,y:k*x/2,z:0},observed:0,expected:0,law:'∇·B = 0',explain:'Swirling field lines may have nonzero curl but no divergence.'};
+ }
+ if(kind==='faraday'){
+  return {E:{x:k*y/2,y:-k*x/2,z:0},B:{x:0,y:0,z:k*t},observed:-k,expected:-k,law:'(∇×E)z = −∂Bz/∂t',explain:`The z curl of E is −${fnum(k)} and −∂Bz/∂t is also −${fnum(k)}.`};
+ }
+ if(kind==='ampere'){
+  return {E:{x:0,y:0,z:k*t},B:{x:-k*y/2,y:k*x/2,z:0},observed:k,expected:k,law:'(∇×B)z = ∂Ez/∂t (Jz=0)',explain:`The z curl of B is ${fnum(k)} and ∂Ez/∂t is also ${fnum(k)}.`};
+ }
+ throw Error('Unknown Maxwell demonstration');
+}
+
+// == theory-content.mjs ==
 /* TB #34: self-contained introductory textbook lessons  */
 const theoryLessons = [
   {
@@ -716,6 +842,138 @@ const theoryLessons = [
   }
 ];
 
+// == advanced-labs.mjs ==
+/** Astral R&D Vector Calculus Lab — interactive instruments 6–11. */
+
+
+const descriptions={
+ 6:'Construct a path through a vector field. The numerical instrument adds the component of the field along each small piece of your journey.',
+ 7:'Tilt an actual three-dimensional square surface in a uniform field and measure signed flux through it.',
+ 8:'Inspect a three-dimensional cube, measuring the outward flux through all six faces and the divergence inside.',
+ 9:'Compare circulation around a closed curve with the curl integrated over the surface that it encloses.',
+ 10:'Explore temperature patterns which evolve according to the two-dimensional heat equation.',
+ 11:'Explore four simplified, mathematically consistent examples of Maxwell’s equations in dimensionless units.'
+};
+const states={
+ 6:{field:'vortex',strength:1,path:[{x:-1.5,y:-.7},{x:-.5,y:1},{x:.65,y:.75},{x:1.25,y:-.55}],closed:false,showVectors:true,cursor:{x:0,y:0}},
+ 7:{field:'diagonal',strength:1,tilt:35,side:1.7},
+ 8:{field:'source',strength:1,side:1.7,point:{x:.15,y:.1}},
+ 9:{field:'vortex',strength:1,shape:'circle',direction:'ccw',radius:1.1,point:{x:0,y:0},showVectors:true},
+ 10:{scalar:'hill',diffusivity:.3,time:0.8,point:{x:.7,y:.5},showVectors:true},
+ 11:{case:'faraday',strength:1,time:.8,point:{x:.8,y:.4},showVectors:true}
+};
+const FIELDS_3D={x:{label:'Along +x',vector:{x:1,y:0,z:0}},y:{label:'Along +y',vector:{x:0,y:1,z:0}},z:{label:'Along +z',vector:{x:0,y:0,z:1}},diagonal:{label:'Diagonal (1, ½, 1)',vector:{x:1,y:.5,z:1}}};
+const options=(obj,selected)=>Object.entries(obj).map(([id,v])=>`<option value="${id}" ${id===selected?'selected':''}>${v.label}</option>`).join('');
+const picker=(id,label,entries,value)=>`<label class="control-label" for="${id}">${label}</label><select id="${id}" data-property="${id}" aria-label="${label}">${options(entries,value)}</select>`;
+const slider=(id,label,min,max,step,value,suffix='')=>`<label class="control-label" for="${id}">${label}</label><div class="control-row"><input id="${id}" data-property="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output class="number-box" for="${id}" id="out-${id}">${fnum(Number(value),2)}${suffix}</output></div>`;
+const toggle=(id,label,v)=>`<label class="check-row"><input id="${id}" data-property="${id}" type="checkbox" ${v?'checked':''}> ${label}</label>`;
+const advPanel=(title,html)=>`<section class="panel"><h3>${title}</h3><div class="panel-body">${html}</div></section>`;
+const small=(id,label)=>`<button type="button" id="${id}" class="mini-button">${label}</button>`;
+const LIMIT=2.18;
+const clamp=x=>Math.max(-LIMIT,Math.min(LIMIT,x));
+const fmtP=p=>`(${fnum(p.x,2)}, ${fnum(p.y,2)})`;
+function instrumentControls(n,s){
+ switch(n){
+ case 6:return advPanel('Vector field',picker('field','Choose the vector field',fields,s.field)+`<div class="math-formula" id="advanced-formula">${fields[s.field].formula}</div>`)+advPanel('Draw your path',slider('strength','Field strength',.2,2.5,.1,s.strength)+toggle('showVectors','Show field arrows',s.showVectors)+`<p class="note">Click the plot to add successive path points. Use the buttons to alter the direction or close the loop.</p><div class="lab-buttons">${small('path-undo','Undo point')}${small('path-reverse','Reverse ↔')}${small('path-close',s.closed?'Open path':'Close loop')}${small('path-circle','Use circle')}${small('path-clear','Clear')}</div>`);
+ case 7:return advPanel('Three-dimensional field',picker('field','Field direction',FIELDS_3D,s.field))+advPanel('Surface controls',slider('tilt','Tilt from +z',-90,90,1,s.tilt,'°')+slider('side','Side length',.5,2.5,.1,s.side)+slider('strength','Field magnitude scale',.2,2.5,.1,s.strength)+`<p class="note">The blue square is a flat patch in 3D. Its outward normal is the yellow arrow. Tilting the patch changes the flux.</p>`);
+ case 8:return advPanel('Three-dimensional field',picker('field','Linear field',cubeFields,s.field))+advPanel('Cube controls',slider('side','Cube side',.6,2.4,.1,s.side)+slider('strength','Field strength',.2,2.5,.1,s.strength)+`<p class="note">Drag the plot to reposition the cube in x and y. Each face’s outward normal determines its signed contribution.</p>`);
+ case 9:return advPanel('Vector field',picker('field','Field',fields,s.field)+`<div class="math-formula" id="advanced-formula">${fields[s.field].formula}</div>`)+advPanel('Closed boundary',picker('shape','Boundary shape',{circle:{label:'Circle'},square:{label:'Square'}},s.shape)+picker('direction','Travel direction',{ccw:{label:'Anticlockwise (+z normal)'},cw:{label:'Clockwise (−z normal)'}},s.direction)+slider('radius','Radius / half-side',.35,1.65,.05,s.radius)+slider('strength','Field strength',.2,2.5,.1,s.strength)+toggle('showVectors','Show field arrows',s.showVectors)+`<p class="note">Drag the centre. Reversing the boundary reverses both the circulation and the surface normal.</p>`);
+ case 10:return advPanel('Temperature pattern',picker('scalar','Initial condition',scalars,s.scalar))+advPanel('Diffusion controls',slider('diffusivity','Diffusivity α',.05,1,.05,s.diffusivity)+slider('time','Elapsed model time t',0,3,.05,s.time)+toggle('showVectors','Show temperature gradient ∇T',s.showVectors)+`<p class="note">Drag the probe to measure temperature. Here the patterns are exact solutions of the heat equation on an unbounded plane.</p>${small('heat-reset','Return to t = 0')}`);
+ case 11:return advPanel('Maxwell demonstration',picker('case','Select an equation',maxwellCases,s.case)+`<div class="math-formula" id="advanced-formula">${maxwellCases[s.case].formula}</div>`)+advPanel('Field controls',slider('strength','Source / change rate k',.2,2.5,.1,s.strength)+slider('time','Time t',0,3,.05,s.time)+toggle('showVectors','Show field arrows',s.showVectors)+`<p class="note">Drag the probe to measure the field. All four examples use 3D equations, displayed as a z = 0 slice. We set ε₀ = μ₀ = 1 to simplify the numerical values.</p>`);
+ }
+}
+function bottomContent(n){const data={
+6:[['Build a route with mouse clicks, or use the circular example.','Compare the line integral before and after reversing your route.','Close the path to compare circulation with a flux of curl.'],['The field acts tangentially along each segment.','Reversing direction changes the integral sign.','An open-path integral generally depends on its route.']],
+7:[['Set the field direction, keeping the surface horizontal.','Rotate the patch until its normal is perpendicular to the field.','Reverse the patch orientation to see the sign change.'],['Flux is F·n multiplied by actual area for a uniform field.','The normal is a unit vector perpendicular to the surface.','The surface exists in 3D although the screen is 2D.']],
+8:[['Select a radial source and change the cube size.','Compare flux through six faces with divergence × volume.','Try a field with zero divergence and examine individual face fluxes.'],['The 3D divergence theorem uses a closed surface.','Outward normals give positive or negative face flux.','A nonzero field need not produce net flux.']],
+9:[['Compare boundary circulation with the surface integral of curl.','Switch from circular to square boundary.','Move the centre and reverse the travel direction.'],['The boundary must be closed and its orientation specified.','Reversing direction also reverses the surface normal.','Both sides are computed using independent quadrature.']],
+10:[['Choose a temperature distribution and watch it at t = 0.','Increase time and see the hill spread, or a ripple decay.','Move the probe and compare the Laplacian with the local rate of change.'],['The heat equation is ∂T/∂t = α∇²T.','Positive Laplacian indicates local warming in this model.','These chosen patterns solve the PDE exactly on the infinite plane.']],
+11:[['Explore each of Maxwell’s four differential equations.','Change source strength and observe the corresponding circulation or divergence.','Move the probe and compare the two sides of the selected equation.'],['Electric charges are sources of E; magnetic monopoles do not appear.','Time-varying B can create circulating E.','Time-varying E can contribute to circulating B, even without conduction current.']]
+}[n];
+ return `<div class="bottom-grid"><section class="feature-card"><h3>Experiment</h3><div class="card-body"><ol>${data[0].map(a=>`<li>${a}</li>`).join('')}</ol></div></section><section class="feature-card gold"><h3>Key points</h3><div class="card-body"><ul>${data[1].map(a=>`<li>${a}</li>`).join('')}</ul></div></section></div>`;
+}
+function renderAdvanced(n,root){
+ const s=states[n];
+ const controlParts=instrumentControls(n,s).split('</section>');
+ root.innerHTML=`<h1 class="experiment-heading">Experiment ${n}: ${['','','','','','', 'Line Integrals','Surface Integrals','Gauss’s Theorem','Stokes’ Theorem','Laplacian','Maxwell’s Equations'][n]}</h1><p class="intro-text">${descriptions[n]}</p>
+ <div class="workspace advanced-workspace"><div class="canvas-wrap"><div class="plot-frame"><canvas id="advanced-canvas" width="640" height="600" tabindex="0" role="img" aria-label="Interactive experiment ${n}. ${n===6?'Click to add path points.':'Drag to reposition the measurement or experiment centre where supported.'}"></canvas></div><div class="plot-caption">${n===6?'Click to add points; Enter adds the keyboard cursor point. Arrow keys move the cursor.':n===7?'The three-dimensional surface is projected onto the screen; adjust the sliders to change its orientation.':n===8?'The cube has six faces; flux across them is summed with outward normals.':'Drag inside the plot or use arrow keys to move the probe or centre.'}</div></div>
+ <div class="panel-col">${controlParts[0]}</section>${advPanel('Live mathematical analysis','<div class="math-main lab-math" id="advanced-analysis"></div><div class="result" id="advanced-note"></div><p class="note" id="advanced-description"></p>')}</div>
+ <div class="panel-col">${controlParts.slice(1).join('</section>')}${advPanel('Instrument readings','<div id="advanced-details"></div>')}</div></div>${bottomContent(n)}
+ <p class="lab-disclaimer">Educational apparatus V0.3 — simplified analytic models, not experimental measurements. Maxwell demonstrations use idealised three-dimensional fields and normalised constants. Independent academic review is still outstanding.</p>`;
+ // The left and right control panels were separated for consistent V0.1 layout.
+ root.querySelectorAll('[data-property]').forEach(el=>{
+  const event=(el.tagName==='SELECT'||el.type==='checkbox')?'change':'input';
+  el.addEventListener(event,()=>{
+   const key=el.dataset.property, val=el.type==='checkbox'?el.checked:(el.type==='range'?Number(el.value):el.value);
+   s[key]=val;
+   const out=root.querySelector('#out-'+key);if(out)out.textContent=fnum(Number(val),2)+(key==='tilt'?'°':'');
+   const formula=root.querySelector('#advanced-formula');if(formula)formula.textContent=n===6||n===9?fields[s.field].formula:n===11?maxwellCases[s.case].formula:'';
+   update(n,root);
+  });
+ });
+ const on=(id,fn)=>{const b=root.querySelector('#'+id);if(b)b.addEventListener('click',fn)};
+ on('path-undo',()=>{s.path.pop();update(n,root)});
+ on('path-reverse',()=>{s.path.reverse();update(n,root)});
+ on('path-close',()=>{s.closed=!s.closed;root.querySelector('#path-close').textContent=s.closed?'Open path':'Close loop';update(n,root)});
+ on('path-circle',()=>{s.path=pathPoints('circle',0,0,1.1,64);s.closed=true;root.querySelector('#path-close').textContent='Open path';update(n,root)});
+ on('path-clear',()=>{s.path=[];s.closed=false;root.querySelector('#path-close').textContent='Close loop';update(n,root)});
+ on('heat-reset',()=>{s.time=0;root.querySelector('#time').value=0;root.querySelector('#out-time').textContent='0.00';update(n,root)});
+ const canvas=root.querySelector('#advanced-canvas');let dragging=false;
+ const pointFromEvent=e=>{const rect=canvas.getBoundingClientRect();return {x:clamp(4.8*(e.clientX-rect.left)/rect.width-2.4),y:clamp(2.4-4.8*(e.clientY-rect.top)/rect.height)}};
+ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);dragging=true;const p=pointFromEvent(e);if(n===6){s.path.push(p);s.cursor=p}else if(n===9||n===10||n===11||n===8){s.point=p}update(n,root)});
+ canvas.addEventListener('pointermove',e=>{if(!dragging||n===6)return;s.point=pointFromEvent(e);update(n,root)});
+ canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+ canvas.addEventListener('keydown',e=>{const deltas={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]};if(deltas[e.key]){e.preventDefault();const p=n===6?s.cursor:s.point;if(p){p.x=clamp(p.x+deltas[e.key][0]);p.y=clamp(p.y+deltas[e.key][1]);update(n,root)}}else if(n===6&&e.key==='Enter'){e.preventDefault();s.path.push({...s.cursor});update(n,root)}});
+ update(n,root);
+}
+function measurement(label,value){return `<div class="value-row"><span>${label}</span><strong>${value}</strong></div>`;}
+function update(n,root){const s=states[n],a=root.querySelector('#advanced-analysis'),note=root.querySelector('#advanced-note'),details=root.querySelector('#advanced-details'),desc=root.querySelector('#advanced-description');let html='',ntext='',read='',description='';
+ switch(n){
+ case 6:{const value=lineIntegral(s.field,s.path,s.strength,s.closed),orientation=s.closed&&s.path.length>2?signedArea(s.path):0;
+ html=`<div>∫<sub>C</sub> v · dr = <strong>${fnum(value,5)}</strong></div><div>${s.closed?'Closed circulation':'Directed open-path integral'}</div><div>Segments = ${Math.max(0,s.path.length-(s.closed?0:1))}</div>`;
+ ntext=`Each segment contributes approximately v(midpoint) · Δr. ${s.closed&&s.path.length>2?`Signed enclosed area = ${fnum(orientation)}.`:'The route is currently open.'}`;
+ read=measurement('Vertices',s.path.length)+measurement('Integral',fnum(value,5))+measurement('Direction',s.closed?orientation>=0?'Anticlockwise':'Clockwise':'From first to last');description=fields[s.field].description;break;}
+ case 7:{const m=patchFlux(FIELDS_3D[s.field].vector,s.side,s.tilt,s.strength);const v=m.field;
+ html=`<div>Φ = ∬<sub>S</sub> F · n dS</div><div>= (F · n) × A</div><div>= <strong>${fnum(m.flux,4)}</strong></div>`;
+ ntext=`Unit normal n = (${fnum(m.normal.x,2)}, 0, ${fnum(m.normal.z,2)}); the field is constant across the patch.`;
+ read=measurement('Field F',`(${fnum(v.x,2)}, ${fnum(v.y,2)}, ${fnum(v.z,2)})`)+measurement('Actual area',fnum(m.area))+measurement('Signed flux',fnum(m.flux,4));description='A positive flux follows the chosen normal; a negative flux crosses the reverse way. The physical area does not shrink when the patch tilts.';break;}
+ case 8:{const m=cubeGauss(s.field,s.side,s.strength,{x:s.point.x,y:s.point.y,z:0});
+ html=`<div>∯<sub>∂V</sub> F · n dS = <strong>${fnum(m.flux,4)}</strong></div><div>∭<sub>V</sub> (∇ · F) dV = <strong>${fnum(m.volumeIntegral,4)}</strong></div><div>Difference = ${fnum(m.flux-m.volumeIntegral,8)}</div>`;
+ ntext=`Six face fluxes: ${m.faces.map(v=>fnum(v,2)).join(', ')}. (Faces: +x, −x, +y, −y, +z, −z.)`;
+ read=measurement('Divergence (3D)',fnum(m.divergence))+measurement('Cube volume',fnum(m.volume))+measurement('Net outward flux',fnum(m.flux));description=cubeFields[s.field].desc;break;}
+ case 9:{const orientation=s.direction==='ccw'?1:-1,m=stokesCompare(s.field,s.shape,s.point.x,s.point.y,s.radius,s.strength,orientation);
+ html=`<div>∮<sub>∂S</sub> v · dr = <strong>${fnum(m.circulation,5)}</strong></div><div>∬<sub>S</sub> (∇ × v) · n dA = <strong>${fnum(m.curlFlux,5)}</strong></div><div>Numerical difference = ${fnum(m.residual,7)}</div>`;
+ ntext=`Both expressions change sign with orientation; finite quadrature gives a small residual. The field's local curl at centre is ${fnum(curl(s.field,s.point.x,s.point.y,s.strength))}.`;
+ read=measurement('Centre',fmtP(s.point))+measurement('Enclosed area',fnum(m.area))+measurement('Path direction',s.direction==='ccw'?'Anticlockwise':'Clockwise');description='Stokes’ theorem in a planar case, with a true 3D curl vector pointing ±z. Boundary and area integration are performed separately.';break;}
+ case 10:{const m=heatField(s.scalar,s.point.x,s.point.y,s.diffusivity,s.time);html=`<div>∂T/∂t = α ∇²T</div><div>∇²T = ${fnum(m.laplacian,5)}</div><div>α∇²T = <strong>${fnum(m.rate,5)}</strong></div>`;ntext=`At this point the temperature is ${fnum(m.temperature,4)}; ${m.rate>1e-6?'the local value rises':m.rate< -1e-6?'the local value falls':'the local value is stationary'} at rate ${fnum(m.rate,4)}.`;
+ read=measurement('Probe',fmtP(s.point))+measurement('Temperature T',fnum(m.temperature,4))+measurement('Diffusivity α',fnum(s.diffusivity))+measurement('Model time',fnum(s.time));description='These four exact heat-equation solutions are for an infinite, boundary-free plane. The plot is not a thermal camera or measured temperature.';break;}
+ case 11:{const m=maxwellModel(s.case,s.point.x,s.point.y,s.time,s.strength);html=`<div>${m.law}</div><div>Left-hand side = ${fnum(m.observed,4)}</div><div>Right-hand side = <strong>${fnum(m.expected,4)}</strong></div>`;ntext=m.explain;read=measurement('Probe',fmtP(s.point))+measurement('E (z component)',fnum(m.E.z,4))+measurement('B (z component)',fnum(m.B.z,4))+measurement('Equation residual',fnum(m.observed-m.expected,7));description=maxwellCases[s.case].description+' All four demonstrations use normalized constants: ε₀ = μ₀ = 1.';break;}
+ }
+ a.innerHTML=html;note.textContent=ntext;details.innerHTML=read;desc.textContent=description;
+ draw(n,root.querySelector('#advanced-canvas'));
+}
+function draw(n,canvas){const ctx=canvas.getContext('2d'),s=states[n];if(!ctx)return;const W=canvas.width,H=canvas.height;ctx.clearRect(0,0,W,H);
+ const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#062e4b');bg.addColorStop(.6,'#10294e');bg.addColorStop(1,'#173a5e');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ const sx=x=>(x+2.4)*W/4.8,sy=y=>(2.4-y)*H/4.8;
+ const arrow=(x1,y1,x2,y2,color='#f8df9b',line=2,head=8)=>{ctx.save();ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=line;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();const angle=Math.atan2(y2-y1,x2-x1);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(angle-.5),y2-head*Math.sin(angle-.5));ctx.lineTo(x2-head*Math.cos(angle+.5),y2-head*Math.sin(angle+.5));ctx.closePath();ctx.fill();ctx.restore();};
+ const label=(text,x,y,color='#f1f6ff')=>{ctx.fillStyle=color;ctx.font='bold 15px Arial';ctx.fillText(text,x,y);};
+ const axes=()=>{ctx.save();ctx.lineWidth=.8;ctx.strokeStyle='#9ac5e328';for(let i=-2;i<=2;i+=.5){ctx.beginPath();ctx.moveTo(sx(i),0);ctx.lineTo(sx(i),H);ctx.moveTo(0,sy(i));ctx.lineTo(W,sy(i));ctx.stroke()}arrow(sx(-2.3),sy(0),sx(2.3),sy(0),'#abcdeb',1.5,6);arrow(sx(0),sy(-2.3),sx(0),sy(2.3),'#abcdeb',1.5,6);for(let i=-2;i<=2;i++){label(String(i),sx(i)+3,sy(0)+19,'#b5dbeb');if(i)label(String(i),sx(0)+6,sy(i)-4,'#b5dbeb')}label('x',W-24,sy(0)-10);label('y',sx(0)+12,23);ctx.restore();};
+ const vectors=(evalVector,density=9)=>{for(let i=-2;i<=2.01;i+=4/density)for(let j=-2;j<=2.01;j+=4/density){const v=evalVector(i,j),len=Math.hypot(v.x,v.y);if(len<1e-8)continue;const dl=Math.min(.27,.10*len+.07),dx=dl*v.x/len,dy=dl*v.y/len;const hue=195-175*Math.min(1,len/3.5);arrow(sx(i-dx/2),sy(j-dy/2),sx(i+dx/2),sy(j+dy/2),`hsl(${hue},94%,62%)`,2,6)}};
+ const marker=(p,text='probe')=>{const x=sx(p.x),y=sy(p.y);ctx.save();ctx.fillStyle='#fff2a8';ctx.strokeStyle='#172e42';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.stroke();label(`${text} ${fmtP(p)}`,Math.min(W-158,x+12),Math.max(18,y-12));ctx.restore();};
+ const line=(a,b,color='#ffe6b5',width=3)=>{ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
+ const project=p=>({x:W/2+115*(p.x-.65*p.y),y:H/2+115*(.34*p.x+.34*p.y-p.z)});
+ const arrow3=(a,b,color,width=3)=>{const x=project(a),y=project(b);arrow(x.x,x.y,y.x,y.y,color,width,10)};
+ const axes3=()=>{arrow3({x:0,y:0,z:0},{x:1.7,y:0,z:0},'#7bd8f0',2);arrow3({x:0,y:0,z:0},{x:0,y:1.7,z:0},'#91e7bc',2);arrow3({x:0,y:0,z:0},{x:0,y:0,z:1.7},'#fce0a0',2);let x=project({x:1.7,y:0,z:0}),y=project({x:0,y:1.7,z:0}),z=project({x:0,y:0,z:1.7});label('x',x.x+7,x.y);label('y',y.x-12,y.y+15);label('z',z.x+5,z.y-4)};
+ if(n===7||n===8){axes3();if(n===7){const theta=s.tilt*Math.PI/180,L=s.side/2,e1={x:Math.cos(theta),y:0,z:-Math.sin(theta)},e2={x:0,y:1,z:0},m=patchFlux(FIELDS_3D[s.field].vector,s.side,s.tilt,s.strength);const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>project({x:L*(a*e1.x+b*e2.x),y:L*(a*e1.y+b*e2.y),z:L*(a*e1.z+b*e2.z)}));ctx.beginPath();corners.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle='#72d7f060';ctx.fill();ctx.strokeStyle='#a2f7fa';ctx.lineWidth=4;ctx.stroke();arrow3({x:0,y:0,z:0},{x:m.normal.x*1.15,y:0,z:m.normal.z*1.15},'#fff3a8',4);let F=m.field,mag=Math.hypot(F.x,F.y,F.z)||1;arrow3({x:0,y:0,z:0},{x:F.x/mag*1.6,y:F.y/mag*1.6,z:F.z/mag*1.6},'#fe977e',5);label('normal n',50,H-65,'#fff2ad');label('field F',50,H-38,'#ffb59d');}
+ else{const L=s.side/2,c={x:s.point.x*.2,y:s.point.y*.2,z:0};const vertices=[];for(const a of [-1,1])for(const b of [-1,1])for(const d of [-1,1])vertices.push({x:c.x+a*L,y:c.y+b*L,z:c.z+d*L});for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const p=vertices[i],q=vertices[j];const differing=['x','y','z'].filter(v=>Math.abs(p[v]-q[v])>1e-9).length;if(differing===1){const P=project(p),Q=project(q);ctx.strokeStyle='#8ef4fa';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(Q.x,Q.y);ctx.stroke()}}const cg=cubeGauss(s.field,s.side,s.strength);label('Flux across ±x, ±y, ±z faces',35,H-62);label('ΣΦ = '+fnum(cg.flux,3),35,H-37,'#fff2ad');}}
+ else {if(n===10){const N=54,samples=[];let min=Infinity,max=-Infinity;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=-2.4+(i+.5)*4.8/N,y=2.4-(j+.5)*4.8/N;const v=heatField(s.scalar,x,y,s.diffusivity,s.time).temperature,initial=heatField(s.scalar,x,y,s.diffusivity,0).temperature;samples.push(v);min=Math.min(min,initial);max=Math.max(max,initial)}for(let j=0;j<N;j++)for(let i=0;i<N;i++){const t=Math.max(0,Math.min(1,(samples[j*N+i]-min)/(max-min||1)));ctx.fillStyle=`hsl(${228-213*t} 91% ${19+19*t}%)`;ctx.fillRect(i*W/N,j*H/N,W/N+1,H/N+1)}}axes();
+ if(n===6){if(s.showVectors)vectors((x,y)=>fieldAt(s.field,x,y,s.strength));for(let i=0;i<s.path.length-1;i++){line(s.path[i],s.path[i+1]);const a=s.path[i],b=s.path[i+1];arrow(sx((a.x+b.x)/2-.1*(b.x-a.x)),sy((a.y+b.y)/2-.1*(b.y-a.y)),sx((a.x+b.x)/2+.1*(b.x-a.x)),sy((a.y+b.y)/2+.1*(b.y-a.y)),'#fff3a4',3,7)}if(s.closed&&s.path.length>=3)line(s.path[s.path.length-1],s.path[0],'#ffe6b5',3);s.path.forEach((p,i)=>{ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),6,0,2*Math.PI);ctx.fillStyle=i===0?'#aef67a':'#ffeeb2';ctx.fill();if(s.path.length<=15)label(String(i+1),sx(p.x)+8,sy(p.y)-9)});if(s.path.length===0)label('Click to place the first point',95,65,'#fff0b3');}
+ if(n===9){if(s.showVectors)vectors((x,y)=>fieldAt(s.field,x,y,s.strength));const oriented=s.direction==='ccw'?1:-1;const pts=pathPoints(s.shape,s.point.x,s.point.y,s.radius,128);ctx.beginPath();pts.forEach((p,i)=>{if(i)ctx.lineTo(sx(p.x),sy(p.y));else ctx.moveTo(sx(p.x),sy(p.y))});ctx.closePath();ctx.fillStyle='#fce87b21';ctx.fill();ctx.strokeStyle='#ffe7a4';ctx.lineWidth=4;ctx.stroke();const ai=s.shape==='circle'?18:0,bi=s.shape==='circle'?21:1;const p1=oriented===1?pts[ai]:pts[bi],p2=oriented===1?pts[bi]:pts[ai];arrow(sx(p1.x),sy(p1.y),sx(p2.x),sy(p2.y),'#fff8ae',4,11);marker(s.point,'centre');}
+ if(n===10){if(s.showVectors)vectors((x,y)=>heatField(s.scalar,x,y,s.diffusivity,s.time).gradient,8);marker(s.point);label('Blue = lower T    Red = higher T',25,H-18,'#f1f8ff');}
+ if(n===11){const isE=s.case==='electric'||s.case==='faraday';if(s.showVectors)vectors((x,y)=>{const m=maxwellModel(s.case,x,y,s.time,s.strength);return isE?m.E:m.B},10);marker(s.point);label(isE?'Arrows: E field':'Arrows: B field',28,45,'#efffdc');label('z = 0 cross-section · ε₀ = μ₀ = 1',28,H-20,'#c7d8ed');}}
+ }
+
+// == app.mjs ==
 
 
 
@@ -735,146 +993,8 @@ const blurbs=[
 ];
 const state={page:'experiments',exp:5,theoryChapter:'F1',field:'vortex',scalar:'bowl',strength:1,showVectors:true,showStreamlines:false,showWheel:true,showCurl:true,showCalculations:true,point:{x:.8,y:.4},angles:[45,150],lengths:[1.6,1.15],phase:0,question:null,score:{correct:0,attempted:0},lastTime:0};
 const main=document.querySelector('#main'),enav=document.querySelector('#experiment-nav'),nav=document.querySelector('#main-nav');
-const isAvailable=n=>n<=5;
+const isAvailable=n=>n>=1&&n<=11;
 const safePoint=(p)=>({x:Math.min(2.05,Math.max(-2.05,p.x)),y:Math.min(2.05,Math.max(-2.05,p.y))});
 const button=(label,handlerClass='mini-button')=>`<button type="button" class="${handlerClass}">${label}</button>`;
 function setPage(page,exp){state.page=page;if(exp)state.exp=exp;state.lastTime=0;render();window.scrollTo({top:0,behavior:'instant'})}
 function navMenu(){
- enav.innerHTML=titles.map((t,i)=>`<button type="button" class="experiment-link ${state.page==='experiments'&&state.exp===i+1?'selected':''}" data-exp="${i+1}" ${state.page==='experiments'&&state.exp===i+1?'aria-current="page"':''}><span class="num">${i+1}</span><span class="name">${t}</span><span class="${isAvailable(i+1)?'check':'upcoming'}">${isAvailable(i+1)?'✓':'soon'}</span></button>`).join('');
- nav.querySelectorAll('button').forEach(b=>{b.classList.toggle('selected',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false')});
-}
-enav.addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(b)setPage('experiments',Number(b.dataset.exp))});
-nav.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)setPage(b.dataset.page)});
-main.addEventListener('click',e=>{
- const lessonButton=e.target.closest('[data-chapter]');
- if(lessonButton){state.theoryChapter=lessonButton.dataset.chapter;setPage('theory');return;}
- const b=e.target.closest('[data-goto]');
- if(b){if(b.dataset.goto==='theory' && b.dataset.lesson)state.theoryChapter=b.dataset.lesson;setPage(b.dataset.goto,Number(b.dataset.exp)||undefined)}
-});
-
-function render(){navMenu(); if(state.page==='experiments')renderExperiment();else if(state.page==='home')renderHome();else if(state.page==='theory')renderTheory();else if(state.page==='exercises')renderExercises();else renderHelp();}
-function renderHome(){main.innerHTML=`<div class="page-layout"><div class="page-heading">Explore · Experiment · Understand</div><div class="home-hero"><div><h2>Welcome to the Vector Calculus Laboratory</h2><p>Explore mathematical ideas as if they were instruments on your laboratory bench. Move vectors, trace flow fields, measure gradient, divergence and curl — then compare what you see with the equations.</p><p>For first-year physics and mathematics students. No sign-in, network connection or external library required.</p></div><div class="home-actions"><button data-goto="theory" data-lesson="F1" class="big-button">Start the textbook →</button><button data-goto="experiments" data-exp="1" class="big-button home-secondary">Begin Experiment 1 →</button></div></div><div class="cards-grid">${[1,2,3,4,5].map(n=>`<article class="course-card"><span class="pill available">WORKING EXPERIMENT</span><h3>${n}. ${titles[n-1]}</h3><p>${blurbs[n-1]}</p><button data-goto="experiments" data-exp="${n}">Open experiment →</button></article>`).join('')}</div><div class="status-banner">Version 0.2: experiments 1–5 are interactive. The Theory section now contains four foundations lessons and all eleven textbook chapters. Interactive apparatus for experiments 6–11 is still planned.</div></div>`;}
-function panel(title,html,cls=''){return `<section class="panel ${cls}"><h3>${title}</h3><div class="panel-body">${html}</div></section>`}
-function selectOptions(obj,selected){return Object.entries(obj).map(([key,v])=>`<option value="${key}" ${key===selected?'selected':''}>${v.label}</option>`).join('')}
-const checklist=(id,title,checked)=>`<label class="check-row"><input id="${id}" type="checkbox" ${checked?'checked':''}> ${title}</label>`;
-function renderExperiment(){const n=state.exp;
- if(!isAvailable(n)){renderPreview(n);return}
- const isVector=n===1, isGrad=n===3;
- const choose=isGrad?panel('Scalar field',`<select id="scalar-type" aria-label="Scalar field">${selectOptions(scalars,state.scalar)}</select><div class="math-formula" id="field-formula">${scalars[state.scalar].formula}</div>`):isVector?panel('Vector components',`<label class="control-label" for="angle-a">Vector A direction</label><div class="control-row"><input id="angle-a" type="range" min="-180" max="180" step="5" value="${state.angles[0]}"><span class="number-box" id="angle-a-value">${state.angles[0]}°</span></div><label class="control-label" for="len-a">Vector A magnitude</label><div class="control-row"><input id="len-a" type="range" min="0.1" max="2.3" step="0.05" value="${state.lengths[0]}"><span id="len-a-value" class="number-box">${fmt(state.lengths[0])}</span></div><label class="control-label" for="angle-b">Vector B direction</label><div class="control-row"><input id="angle-b" type="range" min="-180" max="180" step="5" value="${state.angles[1]}"><span id="angle-b-value" class="number-box">${state.angles[1]}°</span></div><label class="control-label" for="len-b">Vector B magnitude</label><div class="control-row"><input id="len-b" type="range" min="0.1" max="2.3" step="0.05" value="${state.lengths[1]}"><span id="len-b-value" class="number-box">${fmt(state.lengths[1])}</span></div>`):panel('Vector field',`<select id="field-type" aria-label="Vector field">${selectOptions(fields,state.field)}</select><div class="math-formula" id="field-formula">${fields[state.field].formula}</div>`);
- const middle=panel(n===1?'Vector calculations':n===3?'Gradient analysis':n===4?'Divergence analysis':n===5?'Mathematical analysis':'Local field measurements',`<div id="math-analysis" class="math-main"></div><div id="math-note" class="result"></div><p class="note" id="field-description"></p>`);
- const controls=panel('Controls',`${n!==1?`<label class="control-label" for="strength">${n===3?'Display scale':'Field strength'}</label><div class="control-row"><input id="strength" type="range" min="0.2" max="2.5" step="0.1" value="${state.strength}"><span class="number-box" id="strength-value">${fmt(state.strength,1)}</span></div>`:''}${n!==1?checklist('show-vectors','Show vector field / gradient',state.showVectors):''}${n!==1&&n!==3?checklist('show-streamlines','Show streamlines',state.showStreamlines):''}${n===5?checklist('show-wheel','Show paddle wheel',state.showWheel):''}${checklist('show-calcs','Show calculations',state.showCalculations)}<button type="button" id="reset-probe" class="mini-button">Reset ${n===1?'vectors':'probe'}</button>`);
- const probe=n===1?panel('Resultant vector',`<div id="details"></div>`):panel(n===5?'Paddle wheel':'Measurement probe',`<div id="details"></div>${n===5?'<div class="control-label">Relative speed |v|</div><div class="speed-bar" aria-hidden="true"></div><div class="speed-ticks"><span>low</span><span></span><span>high</span></div>':''}`);
- main.innerHTML=`<h1 class="experiment-heading">Experiment ${n}: ${n===5?'Curl — Rotation in a Vector Field':titles[n-1]}</h1><p class="intro-text">${blurbs[n-1]}</p><div class="workspace"><div class="canvas-wrap"><div class="plot-frame"><canvas id="field-canvas" width="640" height="600" aria-label="${titles[n-1]} interactive coordinate plot. Drag inside the plot to reposition the measurement probe." role="img" tabindex="0"></canvas></div><div class="plot-caption">${n===1?'Change the four sliders to build and add vectors.':`Drag or use arrow keys to move the ${n===5?'paddle wheel':'probe'}. Coordinates range from −2.2 to +2.2.`}</div></div><div class="panel-col">${choose}${middle}</div><div class="panel-col">${controls}${probe}</div></div><div class="bottom-grid"><section class="feature-card"><h3>Experiment</h3><div class="card-body"><ol>${stepsFor(n).map(s=>`<li>${s}</li>`).join('')}</ol></div></section><section class="feature-card gold"><h3>Key points</h3><div class="card-body"><ul>${keyPointsFor(n).map(s=>`<li>${s}</li>`).join('')}</ul></div></section></div>`;
- attachControls(n);refreshReadouts();drawCanvas();
-}
-function stepsFor(n){return {
-1:['Adjust the direction and magnitude of vectors A and B.','Observe their sum R = A + B.','Try equal-and-opposite vectors: what happens to R?','Compare the geometric result with the calculated components.'],
-2:['Choose a vector field from the menu.','Drag the probe to different positions.','Compare the direction and size of the local vector.','Show streamlines and compare them with the arrows.'],
-3:['Select a scalar surface (a bowl, plane, hill or ripple).','Drag the probe across the colour map.','Watch the gradient arrow: it points steepest uphill.','Try a peak where the gradient becomes zero.'],
-4:['Select outward flow and drag the measurement square.','Compare local divergence with outward flux divided by area.','Try the saddle, vortex and varying-rotation fields.','Check whether zero divergence means zero motion.'],
-5:['Drag the paddle wheel to different points in the flow.','Observe direction and rate of rotation.','Compare wheel angular velocity ω with curl/2.','Try a shear field: can straight streamlines produce rotation?']
-}[n]}
-function keyPointsFor(n){return {
-1:['A vector has magnitude and direction.','Components add independently: (Aₓ+Bₓ, Aᵧ+Bᵧ).','The dot product depends on the angle between vectors.','The diagram uses a coordinate system with equal x and y scales.'],
-2:['A vector field assigns a vector to every point.','Arrows represent local direction; their length represents magnitude.','Streamlines are everywhere tangent to the field.','A streamline is not necessarily a particle’s time history in a changing field.'],
-3:['The gradient ∇f is a vector, not a scalar.','It points in the direction of steepest increase.','Its magnitude is the maximum directional derivative.','At a smooth maximum or minimum, ∇f = 0.'],
-4:['Divergence ∇·v measures local expansion or contraction.','The outward flux across a small boundary is approximately divergence × area.','A vortex can move rapidly while having zero divergence.','Positive divergence means net outflow locally.'],
-5:['Curl measures the local tendency to rotate.','In 2D, curl points perpendicular to the page.','A small ideal paddle wheel spins with angular velocity ω = curl/2.','A non-zero curl does not require closed circular streamlines.']
-}[n]}
-function attachControls(n){
- const by=id=>main.querySelector('#'+id);
- if(n!==1&&n!==3)by('field-type').addEventListener('change',e=>{state.field=e.target.value;renderExperiment()});
- if(n===3)by('scalar-type').addEventListener('change',e=>{state.scalar=e.target.value;renderExperiment()});
- if(n!==1){by('strength').addEventListener('input',e=>{state.strength=Number(e.target.value);by('strength-value').textContent=fmt(state.strength,1);refreshReadouts();drawCanvas()});by('show-vectors').addEventListener('change',e=>{state.showVectors=e.target.checked;drawCanvas()});}
- if(n!==1&&n!==3)by('show-streamlines').addEventListener('change',e=>{state.showStreamlines=e.target.checked;drawCanvas()});
- if(n===5)by('show-wheel').addEventListener('change',e=>{state.showWheel=e.target.checked;drawCanvas()});
- by('show-calcs').addEventListener('change',e=>{state.showCalculations=e.target.checked;refreshReadouts()});
- if(n===1){for(const [id,prop,idx] of [['angle-a','angles',0],['angle-b','angles',1],['len-a','lengths',0],['len-b','lengths',1]])by(id).addEventListener('input',e=>{state[prop][idx]=Number(e.target.value);by(id+'-value').textContent=fmt(state[prop][idx],prop==='angles'?0:2)+(prop==='angles'?'°':'');refreshReadouts();drawCanvas()})}
- by('reset-probe').addEventListener('click',()=>{state.point={x:.8,y:.4};state.angles=[45,150];state.lengths=[1.6,1.15];state.phase=0;renderExperiment()});
- const canvas=by('field-canvas');let dragging=false;
- const move=(e)=>{const r=canvas.getBoundingClientRect();const px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;state.point=safePoint({x:(px*4.8-2.4),y:(2.4-py*4.8)});refreshReadouts();drawCanvas()};
- if(n!==1){canvas.addEventListener('pointerdown',e=>{dragging=true;canvas.setPointerCapture(e.pointerId);move(e)});canvas.addEventListener('pointermove',e=>{if(dragging)move(e)});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);canvas.addEventListener('keydown',e=>{const d={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(d){e.preventDefault();state.point=safePoint({x:state.point.x+d[0],y:state.point.y+d[1]});refreshReadouts();drawCanvas()}})}
-}
-const vFrom=(len,angle)=>({x:len*Math.cos(angle*Math.PI/180),y:len*Math.sin(angle*Math.PI/180)});
-function refreshReadouts(){if(state.page!=='experiments'||!isAvailable(state.exp))return;
- const n=state.exp,p=state.point,k=state.strength;let analysis='',note='',details='',desc='';
- const show=state.showCalculations;
- if(n===1){const a=vFrom(state.lengths[0],state.angles[0]),b=vFrom(state.lengths[1],state.angles[1]),r=add(a,b);analysis=`<div>A = (${fmt(a.x)}, ${fmt(a.y)})</div><div>B = (${fmt(b.x)}, ${fmt(b.y)})</div><div><strong>A + B = (${fmt(r.x)}, ${fmt(r.y)})</strong></div>`;note=show?`|R| = √(Rₓ² + Rᵧ²) = <strong>${fmt(magnitude(r))}</strong>`:'Change “Show calculations” to reveal the resultant magnitude.';details=`<div class="value-row"><span>Magnitude |R|</span><strong>${fmt(magnitude(r))}</strong></div><div class="value-row"><span>A · B</span><strong>${fmt(dot(a,b))}</strong></div><div class="value-row"><span>Angle of R</span><strong>${fmt(Math.atan2(r.y,r.x)*180/Math.PI,1)}°</strong></div>`;desc='The dot product A·B = |A||B|cosθ.'}
- else if(n===3){const f=scalarAt(state.scalar,p.x,p.y),g=gradient(state.scalar,p.x,p.y);analysis=`<div>f(${fmt(p.x)}, ${fmt(p.y)}) = <strong>${fmt(f,3)}</strong></div><div>∇f = (${fmt(g.x,3)}, ${fmt(g.y,3)})</div>${show?`<div>|∇f| = <strong>${fmt(magnitude(g),3)}</strong></div><div>∇²f = ${fmt(laplacian(state.scalar,p.x,p.y),3)}</div>`:''}`;note=`The gradient points ${magnitude(g)<.001?'nowhere here: it is zero':`at ${fmt(Math.atan2(g.y,g.x)*180/Math.PI,1)}° from the +x axis`}.`;details=`<div class="value-row"><span>Probe x, y</span><strong>${fmt(p.x)}, ${fmt(p.y)}</strong></div><div class="value-row"><span>Gradient |∇f|</span><strong>${fmt(magnitude(g),3)}</strong></div>`;desc=scalars[state.scalar].description}
- else{const v=fieldAt(state.field,p.x,p.y,k),d=divergence(state.field,p.x,p.y,k),c=curl(state.field,p.x,p.y,k);analysis=`<div>v(${fmt(p.x)}, ${fmt(p.y)}) = (${fmt(v.x)}, ${fmt(v.y)})</div>${n===4?`<div><strong>∇ · v = ${fmt(d,3)}</strong></div>`:n===5?`<div><strong>(∇ × v)ᶻ = ${fmt(c,3)}</strong></div>`:`<div>|v| = <strong>${fmt(magnitude(v),3)}</strong></div>`}${show&&n===4?`<div>Φ = ∮ v · n ds ≈ ${fmt(squareFlux(state.field,p.x,p.y,k),4)}</div><div>Φ / area ≈ ${fmt(squareFlux(state.field,p.x,p.y,k)/(.65**2),3)}</div>`:''}${show&&n===5?`<div>ω = ½ (∇ × v)ᶻ = <strong>${fmt(angularVelocity(state.field,p.x,p.y,k),3)} rad/s</strong></div><div>∮ v · dr ≈ ${fmt(squareCirculation(state.field,p.x,p.y,k),4)}</div>`:''}`;
- note=n===4?`A positive value indicates net local outflow; a negative value indicates net inflow.`:n===5?`Curl = ${fmt(c,3)} (out of page if positive). The ideal wheel spins at <strong>${fmt(c/2,3)} rad/s</strong>.`:`The arrow at the probe shows the velocity of the selected flow.`;
- details=`<div class="value-row"><span>Position (x, y)</span><strong>${fmt(p.x)}, ${fmt(p.y)}</strong></div><div class="value-row"><span>Local speed |v|</span><strong>${fmt(magnitude(v),3)}</strong></div><div class="value-row"><span>Divergence</span><strong>${fmt(d,3)}</strong></div><div class="value-row"><span>Curl (z)</span><strong>${fmt(c,3)}</strong></div>${n===5?`<div class="value-row"><span>Rotation rate ω</span><strong>${fmt(c/2,3)} rad/s</strong></div><div class="value-row"><span>Direction</span><strong>${Math.abs(c)<1e-9?'Stationary':c>0?'Anticlockwise':'Clockwise'}</strong></div>`:''}`;desc=fields[state.field].description}
- const a=main.querySelector('#math-analysis'),b=main.querySelector('#math-note'),d=main.querySelector('#details'),e=main.querySelector('#field-description');if(a)a.innerHTML=analysis;if(b)b.innerHTML=note;if(d)d.innerHTML=details;if(e)e.textContent=desc;
-}
-function drawCanvas(){if(state.page!=='experiments'||!isAvailable(state.exp))return;const canvas=main.querySelector('#field-canvas');if(!canvas)return;const ctx=canvas.getContext('2d');if(!ctx)return;const W=canvas.width,H=canvas.height;const sx=x=>(x+2.4)/4.8*W,sy=y=>(2.4-y)/4.8*H, scale=W/4.8;
- const drawLine=(x1,y1,x2,y2,color,width=1,dash=[])=>{ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(sx(x1),sy(y1));ctx.lineTo(sx(x2),sy(y2));ctx.stroke();ctx.restore()};
- const arrow=(x,y,dx,dy,color,width=2.4,head=8)=>{const ax=sx(x),ay=sy(y),bx=sx(x+dx),by=sy(y+dy),angle=Math.atan2(by-ay,bx-ax);ctx.save();ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx-head*Math.cos(angle-.5),by-head*Math.sin(angle-.5));ctx.lineTo(bx-head*Math.cos(angle+.5),by-head*Math.sin(angle+.5));ctx.closePath();ctx.fill();ctx.restore()};
- ctx.clearRect(0,0,W,H);const grad=ctx.createLinearGradient(0,0,W,H);grad.addColorStop(0,'#07304d');grad.addColorStop(.5,'#0b1f48');grad.addColorStop(1,'#142951');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
- if(state.exp===3){let min=Infinity,max=-Infinity;const vals=[];for(let i=0;i<=42;i++)for(let j=0;j<=42;j++){const v=scalarAt(state.scalar,-2.4+i*4.8/42,-2.4+j*4.8/42);vals.push(v);min=Math.min(min,v);max=Math.max(max,v)}const side=W/42;for(let i=0;i<42;i++)for(let j=0;j<42;j++){const v=vals[i*43+j];const t=(v-min)/(max-min||1);ctx.fillStyle=`hsl(${215-t*175} 80% ${21+t*17}%)`;ctx.fillRect(i*side,H-(j+1)*H/42,side+1,H/42+1)}}
- ctx.save();ctx.lineWidth=1;for(let i=-2;i<=2;i+=.5){drawLine(i,-2.4,i,2.4,'#cce5ff18');drawLine(-2.4,i,2.4,i,'#cce5ff18')}drawLine(0,-2.4,0,2.4,'#def3ff7a',1.5);drawLine(-2.4,0,2.4,0,'#def3ff7a',1.5);ctx.font='15px Arial';ctx.fillStyle='#e2f4ff';for(let i=-2;i<=2;i++){ctx.fillText(String(i),sx(i)+3,sy(0)+16);if(i!==0)ctx.fillText(String(i),sx(0)+5,sy(i)-4)}ctx.fillText('x',W-18,sy(0)-10);ctx.fillText('y',sx(0)+10,18);ctx.restore();
- if(state.exp===1){const a=vFrom(state.lengths[0],state.angles[0]),b=vFrom(state.lengths[1],state.angles[1]),r=add(a,b);arrow(0,0,a.x,a.y,'#33dcf0',4,12);arrow(a.x,a.y,b.x,b.y,'#f9bc57',4,12);arrow(0,0,r.x,r.y,'#b3fc6c',5,14);arrow(0,0,b.x,b.y,'#f9bc57a8',2,8);ctx.fillStyle='#f1fcff';ctx.font='bold 18px Arial';ctx.fillText('A',sx(a.x)+6,sy(a.y));ctx.fillText('B',sx(b.x)+4,sy(b.y));ctx.fillText('R = A + B',Math.min(W-110,sx(r.x)+7),sy(r.y)-6)}
- else{
- if(state.showStreamlines&&state.exp!==3){ctx.save();ctx.globalAlpha=.5;for(let i=-2;i<=2;i+=.85)for(let j=-1.7;j<=1.7;j+=1.05){let p={x:i,y:j};ctx.beginPath();ctx.moveTo(sx(p.x),sy(p.y));for(let step=0;step<85;step++){const v=fieldAt(state.field,p.x,p.y,state.strength);const sp=magnitude(v);if(sp<.05)break;p=rk4(state.field,p,.045/sp,state.strength);if(Math.abs(p.x)>2.5||Math.abs(p.y)>2.5)break;ctx.lineTo(sx(p.x),sy(p.y))}ctx.strokeStyle='#b9f9ff';ctx.lineWidth=1;ctx.stroke()}ctx.restore()}
- if(state.showVectors){for(let i=-2.05;i<=2.05;i+=.41)for(let j=-2.05;j<=2.05;j+=.41){const v=state.exp===3?gradient(state.scalar,i,j):fieldAt(state.field,i,j,state.strength);let sp=magnitude(v);if(sp<1e-6)continue;let len=Math.min(.31,sp*.17)*(.65+Math.min(state.strength,2)*.12);const color=state.exp===3?`hsl(${190-75*Math.min(1,sp/3)} 94% 65%)`:`hsl(${218-210*Math.min(1,sp/3.4)} 96% 56%)`;arrow(i-len*v.x/(2*sp),j-len*v.y/(2*sp),len*v.x/sp,len*v.y/sp,color,2.2,6)}}
- const p=state.point;
- if(state.exp===4){ctx.fillStyle='#f8e6ac28';ctx.strokeStyle='#ffe8a4';ctx.lineWidth=3;const t=.65;ctx.fillRect(sx(p.x-t/2),sy(p.y+t/2),scale*t,scale*t);ctx.strokeRect(sx(p.x-t/2),sy(p.y+t/2),scale*t,scale*t);arrow(p.x+t/2,p.y,.25,0,'#fff19a',3,8);arrow(p.x-t/2,p.y,-.25,0,'#fff19a',3,8);arrow(p.x,p.y+t/2,0,.25,'#fff19a',3,8);arrow(p.x,p.y-t/2,0,-.25,'#fff19a',3,8)}
- if(state.exp===5&&state.showWheel){const c=curl(state.field,p.x,p.y,state.strength),ang=state.phase,size=scale*.29;ctx.save();ctx.translate(sx(p.x),sy(p.y));ctx.rotate(-ang);ctx.fillStyle='#c2c9d0';ctx.strokeStyle='#182a38';ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(-13,-size);ctx.lineTo(13,-size);ctx.lineTo(6,-5);ctx.closePath();ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fillStyle='#eef6ff';ctx.fill();ctx.stroke();ctx.restore();ctx.save();ctx.strokeStyle=c<0?'#ffae81':'#efffaf';ctx.lineWidth=3;ctx.beginPath();const start=c<0?-1.7:-.3,end=c<0?.8:2.2;ctx.arc(sx(p.x),sy(p.y),size+12,start,end,c>0);ctx.stroke();ctx.restore()}
- if(state.exp!==5){const v=state.exp===3?gradient(state.scalar,p.x,p.y):fieldAt(state.field,p.x,p.y,state.strength),sp=magnitude(v);ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),7,0,7);ctx.fillStyle='#fff8d4';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#18375a';ctx.stroke();if(sp>.001)arrow(p.x,p.y,v.x/sp*.56,v.y/sp*.56,'#fff6a5',4,11)}
- ctx.save();ctx.fillStyle='#f7fbff';ctx.font='bold 14px Arial';ctx.fillText(`(${fmt(p.x,1)}, ${fmt(p.y,1)})`,Math.min(W-95,sx(p.x)+15),Math.max(16,sy(p.y)-12));ctx.restore();
- }
-}
-
-const previewTheory={
-6:{eq:'∫C v · dr',p:'A line integral adds the component of a vector field tangent to a chosen path. Reversing the direction of the path changes its sign.',example:'For v = (−y, x) around the unit circle counterclockwise, ∮ v·dr = 2π.'},
-7:{eq:'∬S v · n dS',p:'A flux integral measures how much a field crosses an oriented surface. The sign depends on the chosen normal.',example:'For a constant field, flux through a flat patch equals v·n times its area.'},
-8:{eq:'∭V (∇ · v) dV = ∬∂V v · n dS',p:'The divergence theorem relates total local sources in a volume to the net outward flux through its closed surface.',example:'In 2D, the corresponding flux theorem integrates divergence over an area and outward flux over its boundary.'},
-9:{eq:'∮∂S v · dr = ∬S (∇ × v) · n dS',p:'Stokes’ theorem connects total circulation around an oriented boundary to curl across its spanning surface.',example:'Our curl experiment already reports a numerical circulation around a small square.'},
-10:{eq:'∇²f = ∂²f/∂x² + ∂²f/∂y²',p:'The Laplacian is divergence of the gradient. It describes how a scalar differs from nearby values and appears in diffusion and wave equations.',example:'For f=x²+y² in 2D, ∇²f=4. For a tilted plane, it is zero.'},
-11:{eq:'∇·E = ρ/ε₀;  ∇·B = 0;  ∇×E = −∂B/∂t;  ∇×B = μ₀J + μ₀ε₀ ∂E/∂t',p:'Maxwell’s four equations use divergence and curl to describe electric and magnetic fields. These are three-dimensional physical laws; our earlier 2D experiments build the foundations.',example:'A changing magnetic field can induce a circulating electric field (Faraday’s law).'}
-};
-function renderPreview(n){const t=previewTheory[n];main.innerHTML=`<h1 class="experiment-heading">Experiment ${n}: ${titles[n-1]}</h1><p class="intro-text">${blurbs[n-1]}</p><article class="theory-article"><span class="pill">PREVIEW — INTERACTIVE APPARATUS NOT YET BUILT</span><h3>The central idea</h3><p>${t.p}</p><div class="theory-equation">${t.eq}</div><h4>A first example</h4><p>${t.example}</p><aside>This topic currently has a theory introduction only. We are not presenting a static diagram as a functioning experiment.</aside><button class="mini-button" data-goto="experiments" data-exp="5">Revisit the working curl laboratory →</button></article>`}
-function renderTheory(){
- const current=theoryLessons.find(t=>t.id===state.theoryChapter)||theoryLessons[0];
- const idx=theoryLessons.indexOf(current);
- const previous=theoryLessons[idx-1],next=theoryLessons[idx+1];
- const items=theoryLessons.map(l=>`<button class="chapter-select ${l.id===current.id?'active':''}" data-chapter="${l.id}" ${l.id===current.id?'aria-current="page"':''}><span class="chapter-label">${l.tag.startsWith('FOUNDATIONS')?'F'+l.id.slice(1):'CH '+l.id}</span><span>${l.title}</span></button>`).join('');
- const sections=current.sections.map(s=>`<section class="lesson-section"><h3>${s.heading}</h3>${s.body.startsWith('<p>')?s.body:'<p>'+s.body+'</p>'}</section>`).join('');
- main.innerHTML=`<div class="page-layout">
- <h1 class="page-heading">Theory — Vector Calculus From the Beginning</h1>
- <p class="page-intro">A genuine companion textbook, beginning with coordinates and derivatives. Four foundations lessons lead gently into all eleven chapters. Read in order, or choose a subject below.</p>
- <div class="textbook-tools"><button data-chapter="F1" class="mini-button">Start from the beginning ↗</button><a class="mini-button" href="textbook.html" target="_blank" rel="noopener">Open complete printable textbook ↗</a><span>Works offline · No accounts · No adverts</span></div>
- <div class="theory-layout"><aside class="book-toc"><details open><summary>Textbook contents (15 lessons)</summary><div class="book-chapter-list">${items}</div></details></aside>
- <article class="lesson-content"><p class="lesson-kicker">${current.tag} · LESSON ${idx+1} OF ${theoryLessons.length}</p><h2>${current.title}</h2><p class="lesson-lead">${current.lead}</p>
- ${current.diagram?'<figure class="lesson-diagram">'+current.diagram+'</figure>':''}
- ${sections}
- <section class="lesson-worked"><h3>Worked example</h3><p>${current.example}</p></section>
- <section class="lesson-practice"><h3>Have a go</h3><p>${current.question}</p><details><summary>Reveal the answer and explanation</summary><p>${current.answer}</p></details></section>
- <section class="lesson-remember"><h3>Three things to remember</h3><ul>${current.takeaways.map(x=>'<li>'+x+'</li>').join('')}</ul></section>
- <div class="lesson-actions">${current.lab?`<button data-goto="experiments" data-exp="${current.lab}" class="lesson-lab-link">Try the related experiment ${current.lab} →</button>`:''}<a href="textbook.html#lesson-${current.id}" target="_blank" rel="noopener">View in printable book ↗</a></div>
- <nav class="lesson-pagination" aria-label="Chapter navigation">${previous?`<button data-chapter="${previous.id}">← ${previous.title}</button>`:'<span>Beginning of the book</span>'}${next?`<button data-chapter="${next.id}">Next: ${next.title} →</button>`:'<span>End of the book — well done!</span>'}</nav>
- <p class="book-disclaimer">Draft educational material, not independently peer reviewed. Experiments 6–11 have written chapters but no interactive apparatus yet.</p></article></div></div>`;
-}
-let questionId=0;
-const qPool=[
-()=>{const a=1+Math.floor(Math.random()*5),b=1+Math.floor(Math.random()*5),c=-3+Math.floor(Math.random()*7);return {topic:'Vectors',text:`Let A = (${a}, ${b}) and B = (${c}, 2). What is the x-component of A + B?`,answer:a+c,hint:'Add the x-components independently.',solution:`${a} + (${c}) = ${a+c}.`}},
-()=>{const a=1+Math.floor(Math.random()*4),b=1+Math.floor(Math.random()*4);return {topic:'Dot product',text:`For A = (${a}, 2) and B = (3, ${b}), calculate A · B.`,answer:3*a+2*b,hint:'Multiply corresponding components and add.',solution:`${a} × 3 + 2 × ${b} = ${3*a+2*b}.`}},
-()=>{const x=1+Math.floor(Math.random()*4),y=1+Math.floor(Math.random()*4);return {topic:'Gradient',text:`For f(x,y) = x² + y², what is the x-component of ∇f at (${x}, ${y})?`,answer:2*x,hint:'Differentiate f with respect to x.',solution:`∂f/∂x = 2x = ${2*x}.`}},
-()=>{const k=(1+Math.floor(Math.random()*5))/2;return {topic:'Divergence',text:`For v = (${k}x, ${k}y), calculate ∇·v.`,answer:2*k,hint:'∂vₓ/∂x + ∂vᵧ/∂y.',solution:`${k} + ${k} = ${2*k}.`}},
-()=>{const k=(1+Math.floor(Math.random()*5));return {topic:'Curl',text:`For v = (−${k}y, ${k}x), what is the z-component of curl?`,answer:2*k,hint:'∂vᵧ/∂x − ∂vₓ/∂y.',solution:`${k} − (−${k}) = ${2*k}.`}},
-()=>{const k=1+Math.floor(Math.random()*4);return {topic:'Paddle wheel',text:`A planar flow has curl (0,0,${2*k}) s⁻¹. What is the ideal paddle wheel’s angular velocity in rad/s?`,answer:k,hint:'Local angular velocity is half the curl.',solution:`ω = curl / 2 = ${2*k}/2 = ${k} rad/s.`}},
-()=>{const k=1+Math.floor(Math.random()*5);return {topic:'Laplacian',text:`For f(x,y) = ${k}(x² + y²), find ∇²f in two dimensions.`,answer:4*k,hint:'Add the two second partial derivatives.',solution:`2×${k} + 2×${k} = ${4*k}.`}},
-()=>{const k=1+Math.floor(Math.random()*4),side=1+Math.floor(Math.random()*3);return {topic:'Flux',text:`A constant-divergence field has ∇·v = ${2*k}. Find the outward flux through a square of side ${side}, assuming the 2D flux theorem.`,answer:2*k*side*side,hint:'Flux = divergence × area for constant divergence.',solution:`${2*k} × ${side}² = ${2*k*side*side}.`}}
-];
-function newQuestion(){state.question={...qPool[Math.floor(Math.random()*qPool.length)](),id:++questionId};}
-function renderExercises(){if(!state.question)newQuestion();const q=state.question;main.innerHTML=`<div class="page-layout exercises-wrap"><h1 class="page-heading">Exercises — Test Your Understanding</h1><p class="page-intro">Automatically generated numerical problems, with feedback and worked solutions. Answers are checked in your browser; nothing is uploaded or tracked.</p><div class="status-banner" id="score"><strong>Session score:</strong> ${state.score.correct} correct out of ${state.score.attempted} attempts. This resets when you close or refresh the page.</div><section class="question-card"><span class="pill available">NEW QUESTION EACH TIME</span><h3>${q.topic}</h3><div class="question-prompt">${q.text}</div><form id="question-form"><div class="answer-row"><label for="answer">Your answer:</label><input id="answer" name="answer" type="number" step="any" required inputmode="decimal" autocomplete="off"><button type="submit">Check answer</button><button type="button" id="hint" class="secondary">Hint</button><button type="button" id="new-question" class="secondary">Another question ↻</button></div></form><div id="feedback" role="status" aria-live="polite"></div></section><div class="status-banner">Prototype scope: these exercises cover foundations and sample 2D flux and Laplacian questions. Randomisation changes the numbers; it is not yet a complete university examination or marking scheme.</div></div>`;
- const output=main.querySelector('#feedback');main.querySelector('#question-form').addEventListener('submit',e=>{e.preventDefault();const input=main.querySelector('#answer');const v=Number(input.value);const correct=Number.isFinite(v)&&Math.abs(v-q.answer)<=Math.max(1e-6,Math.abs(q.answer)*1e-5);state.score.attempted++;if(correct)state.score.correct++;output.className='feedback '+(correct?'good':'bad');output.innerHTML=(correct?'<strong>Correct.</strong> ':'<strong>Not quite.</strong> ')+`Worked solution: ${q.solution}`;main.querySelector('#score').innerHTML=`<strong>Session score:</strong> ${state.score.correct} correct out of ${state.score.attempted} attempts.`;input.disabled=true;main.querySelector('#question-form button[type=submit]').disabled=true});
- main.querySelector('#new-question').addEventListener('click',()=>{newQuestion();renderExercises()});main.querySelector('#hint').addEventListener('click',()=>{output.className='feedback';output.textContent='Hint: '+q.hint})}
-function renderHelp(){main.innerHTML=`<div class="page-layout"><h1 class="page-heading">Help and Laboratory Notes</h1><article class="theory-article"><h3>Using the experiments</h3><p>Select experiments 1–5 from the left-hand menu. For experiments 2–5, drag the probe across the graph. You can also focus the graph with Tab and move the probe with your arrow keys. Change the fields and sliders to see the mathematics update.</p><p>Experiment 1 uses sliders to adjust two vectors; its diagram shows their resultant. Experiments 2, 4 and 5 offer vector-field visualisation and optional streamlines. Experiment 3 shows scalar values as colours with gradient arrows.</p><h3>What is already working?</h3><p><strong>Five interactive experiments,</strong> calculations for several analytic vector and scalar fields, numerical flux and circulation, animated paddle wheel, a 15-lesson introductory textbook, and a bank of eight randomised numerical exercise templates.</p><h3>What remains to be built?</h3><p>Interactive experiments 6–11, a more extensive worked-problem bank, advanced examinations, accessibility audit, cross-browser acceptance testing and independent university-level mathematical review. Theory now includes four foundational lessons and full first-draft chapters 1–11, with a printable book.</p><h3>How to run it</h3><p>After extracting the complete project folder, open <code>index.html</code> in a modern browser. If your browser restricts JavaScript modules opened using <code>file://</code>, run a local server inside the folder with <code>python -m http.server 8000</code> and visit <code>http://localhost:8000</code>. No installation or internet connection is required for normal use.</p><h3>Privacy and licensing</h3><p>This prototype sends no data to a server and saves no student results. The laboratory is provided for educational exploration, not as a substitute for a reviewed university course. See the GitHub repository README for project licence and status.</p></article></div>`}
-render();
-// Use a single animation loop. Only the curl wheel has moving geometry.
-function tick(ts){if(state.page==='experiments'&&state.exp===5){const dt=state.lastTime?Math.min((ts-state.lastTime)/1000,.05):0;state.lastTime=ts;if(state.showWheel&&dt>0){state.phase+=dt*angularVelocity(state.field,state.point.x,state.point.y,state.strength);drawCanvas()}}else state.lastTime=0;requestAnimationFrame(tick)}
-requestAnimationFrame(tick);
-
-</script>
-</body>
-</html>
