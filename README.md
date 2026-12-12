@@ -1,15 +1,26 @@
 # Astral R&D — Virtual Vector Calculus Laboratory
 
-**Technical Bulletin #34 · Version 0.1 · 12 December 2026**  
+**Technical Bulletin #34 · Version 0.2 · 12 December 2026**  
 **Status: working educational prototype — not independently peer reviewed**
 
-![Original design concept for the Vector Calculus Laboratory](docs/reference-mockup.webp)
-
-**Actual V0.1 prototype (desktop):**
-
-![Running V0.1 curl experiment](docs/prototype-v0.1.jpg)
+![Preview of the Astral R&D Vector Calculus Laboratory](docs/reference-mockup.webp)
 
 An experimental, friendly introduction to vector calculus for first-year university physics and mathematics students. Inspired by classic mid-century educational instruments: **Explore · Experiment · Understand**.
+
+## What's new in V0.2 — complete first-draft textbook
+
+The **Theory** tab is now an actual book, not a set of experiment links. It opens at **Foundations F1** and offers four gentle prerequisite lessons for those returning to mathematics after many years:
+
+1. Coordinates, numbers and graphs
+2. Equations, functions and graphs
+3. Slopes and derivatives
+4. Areas, integrals and partial derivatives
+
+These lead to **all eleven** core vector-calculus chapters, from Scalars and Vectors to Maxwell's Equations. Every lesson includes a plain-English narrative, illustrated figures where helpful, explained notation, a worked example, a question with hidden answer, and chapter navigation. Chapters 6–11 are **written lessons**, not yet interactive simulators.
+
+The entire book is also available as **[`textbook.html`](textbook.html)** for continuous reading or **Print / Save as PDF**. The self-contained **`offline.html`** includes the book as well as the experiments.
+
+**Publication:** once GitHub Pages is enabled via repository **Settings → Pages → Deploy from a branch → `main` → `/(root)` → Save**, the public site is expected at `https://astralrandd.github.io/vector-lab/`. This README link is *not* proof that Pages is enabled or deployed.
 
 ## Open the working prototype
 
@@ -39,7 +50,7 @@ Then open `http://localhost:8000/`. On Windows, use `py -m http.server 8000` if 
 | 10 | Laplacian | Theory preview; calculation is also available in Experiment 3 |
 | 11 | Maxwell’s equations | Theory preview |
 
-There are also five navigation tabs (Home, Experiments, Theory, Exercises, Help), introductory theory notes and eight templates for randomised numerical questions, with checked answers, hints and worked solutions. This is an **early exercise system**, not yet a comprehensive examination service.
+There are also five navigation tabs (Home, Experiments, Theory, Exercises, Help), a full first-draft 15-lesson textbook and eight templates for randomised numerical questions, with checked answers, hints and worked solutions. This is an **early exercise system**, not yet a comprehensive examination service.
 
 ## Important mathematical points
 
@@ -58,7 +69,7 @@ The mathematical engine is independent of the user interface. With Node.js 18 or
 node --test tests/math.test.mjs
 ```
 
-The tests check finite-difference derivatives, analytic gradient/curl/divergence, the half-curl angular velocity, Gauss flux, Stokes circulation, and vector operations. The source has also been checked for JavaScript syntax. Browser interaction checks passed at 1536×1024, 1024×768 and 390×844, including all navigation items, field changes, controls, keyboard probe and basic exercise grading. **External peer review and a full multi-browser visual/accessibility audit remain to be done.**
+The tests check finite-difference derivatives, analytic gradient/curl/divergence, the half-curl angular velocity, Gauss flux, Stokes circulation, and vector operations. The source has also been checked for JavaScript syntax. **External peer review and a full multi-browser visual/accessibility audit remain to be done.**
 
 ## Controls
 
@@ -70,17 +81,18 @@ Use the left menu to choose an experiment. For experiments 2–5, drag the marke
 index.html           Modular developer front end
 styles.css           Visual styling inspired by the reference illustration
 app.mjs              Interactive canvas renderer and user interface
+theory-content.mjs   Four foundations lessons and chapters 1–11
+textbook.html        Printable standalone edition of the complete book
 math-core.mjs        Analytic mathematics and independent numerical integrators
 offline.html         All-in-one, double-click-to-open edition
 assets/retro-guide.svg   Cropped retro illustration from project concept artwork
 docs/TB-34.md        Technical bulletin and roadmap
 docs/reference-mockup.webp  Original appearance target
-docs/prototype-v0.1.jpg   Actual running desktop screenshot
 tests/math.test.mjs  Mathematical unit tests
 ```
 
 ## Current limitations and next revisions
 
-The reference image is a **design target**, not a claim of perfect pixel-for-pixel equivalence. The V0.1 application recreates its general typography, masthead, sidebar, experimental plot, controls, calculations and vintage graphic. More refinements, mathematical review, interactive topics 6–11, a full textbook and graded examination facilities are future work.
+The reference image is a **design target**, not a claim of perfect pixel-for-pixel equivalence. The V0.1 application recreates its general typography, masthead, sidebar, experimental plot, controls, calculations and vintage graphic. More refinements, mathematical review, interactive topics 6–11, more advanced textbook exercises and graded examination facilities are future work.
 
 Designed and maintained by Astral R&D with AI development assistance. Project owner to confirm the eventual software/content licence before external reuse or redistribution; public visibility alone does not confer a copyright licence.
