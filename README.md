@@ -3,7 +3,11 @@
 **Technical Bulletin #34 · Version 0.1 · 12 December 2026**  
 **Status: working educational prototype — not independently peer reviewed**
 
-![Preview of the Astral R&D Vector Calculus Laboratory](docs/reference-mockup.webp)
+![Original design concept for the Vector Calculus Laboratory](docs/reference-mockup.webp)
+
+**Actual V0.1 prototype (desktop):**
+
+![Running V0.1 curl experiment](docs/prototype-v0.1.jpg)
 
 An experimental, friendly introduction to vector calculus for first-year university physics and mathematics students. Inspired by classic mid-century educational instruments: **Explore · Experiment · Understand**.
 
@@ -54,7 +58,7 @@ The mathematical engine is independent of the user interface. With Node.js 18 or
 node --test tests/math.test.mjs
 ```
 
-The tests check finite-difference derivatives, analytic gradient/curl/divergence, the half-curl angular velocity, Gauss flux, Stokes circulation, and vector operations. The source has also been checked for JavaScript syntax. **External peer review and a full multi-browser visual/accessibility audit remain to be done.**
+The tests check finite-difference derivatives, analytic gradient/curl/divergence, the half-curl angular velocity, Gauss flux, Stokes circulation, and vector operations. The source has also been checked for JavaScript syntax. Browser interaction checks passed at 1536×1024, 1024×768 and 390×844, including all navigation items, field changes, controls, keyboard probe and basic exercise grading. **External peer review and a full multi-browser visual/accessibility audit remain to be done.**
 
 ## Controls
 
@@ -71,6 +75,7 @@ offline.html         All-in-one, double-click-to-open edition
 assets/retro-guide.svg   Cropped retro illustration from project concept artwork
 docs/TB-34.md        Technical bulletin and roadmap
 docs/reference-mockup.webp  Original appearance target
+docs/prototype-v0.1.jpg   Actual running desktop screenshot
 tests/math.test.mjs  Mathematical unit tests
 ```
 
