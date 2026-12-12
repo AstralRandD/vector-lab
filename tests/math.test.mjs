@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fields,scalars,curl,divergence,angularVelocity,gradient,laplacian,fieldAt,squareFlux,squareCirculation,rk4,add,dot,cross2} from '../math-core.mjs';
+const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} ≉ ${b}`);
+test('elementary vector operations',()=>{assert.deepEqual(add({x:2,y:3},{x:-1,y:4}),{x:1,y:7});near(dot({x:1,y:2},{x:3,y:4}),11);near(cross2({x:1,y:2},{x:3,y:4}),-2)});
+test('rigid rotation has curl 2k, divergence 0 and wheel omega k',()=>{for(const [x,y,k] of [[0,0,1],[.8,.4,1],[1.3,-1.1,2.5]]){near(curl('vortex',x,y,k),2*k);near(divergence('vortex',x,y,k),0);near(angularVelocity('vortex',x,y,k),k)}});
+test('source, saddle, shear and uniform derivatives',()=>{near(divergence('source',.3,.4,3),6);near(curl('source',.3,.4,3),0);near(divergence('saddle',.5,1,2),0);near(curl('saddle',.5,1,2),0);near(curl('shear',.5,1,2),-2);near(angularVelocity('shear',.5,1,2),-1);near(curl('uniform',1,1,1),0)});
+test('finite-difference Jacobian corroborates analytic divergence/curl',()=>{const h=1e-5;for(const type of Object.keys(fields))for(const [x,y] of [[0,0],[.5,-.8],[1.25,1.1]]){const k=1.4;const xp=fieldAt(type,x+h,y,k),xm=fieldAt(type,x-h,y,k),yp=fieldAt(type,x,y+h,k),ym=fieldAt(type,x,y-h,k);near(divergence(type,x,y,k),(xp.x-xm.x+yp.y-ym.y)/(2*h),1e-7);near(curl(type,x,y,k),(xp.y-xm.y-yp.x+ym.x)/(2*h),1e-7)}});
+test('scalar analytic gradients agree with numerical derivatives',()=>{const h=1e-5;for(const type of Object.keys(scalars)){for(const [x,y] of [[0,0],[1.2,-.4]]){const g=gradient(type,x,y);const f=scalars[type].value;near(g.x,(f(x+h,y)-f(x-h,y))/(2*h));near(g.y,(f(x,y+h)-f(x,y-h))/(2*h));}}});
+test('scalar Laplacian for parabolic bowl and plane',()=>{near(laplacian('bowl',1,1),4);near(laplacian('plane',1,1),0)});
+test('Gauss flux equals integrated divergence for source',()=>{const s=.65; near(squareFlux('source',.8,.4,1.2,s),2*1.2*s*s)});
+test('Stokes circulation equals curl times area for vortex and shear',()=>{const s=.65;near(squareCirculation('vortex',.8,.4,1.2,s),2*1.2*s*s);near(squareCirculation('shear',.8,.4,1.2,s),-1.2*s*s)});
+test('zero flow is stationary under RK4',()=>{const result=rk4('vortex',{x:0,y:0},0.2);near(result.x,0);near(result.y,0)});
