@@ -159,4 +159,6 @@ render();
 function tick(ts){if(state.page==='experiments'&&state.exp===5){const dt=state.lastTime?Math.min((ts-state.lastTime)/1000,.05):0;state.lastTime=ts;if(state.showWheel&&dt>0){state.phase+=dt*angularVelocity(state.field,state.point.x,state.point.y,state.strength);drawCanvas()}}else state.lastTime=0;requestAnimationFrame(tick)}
 requestAnimationFrame(tick);
 // Same-origin guided podcast bridge. Only the parent may set vector examples.
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='astral-vector-cue'||state.exp!==1||state.page!=='experiments')return;const {a,b}=e.data;if(![a,b].every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&Math.hypot(...v)<=10))return;state.lengths=[Math.hypot(...a),Math.hypot(...b)];state.angles=[Math.atan2(a[1],a[0])*180/Math.PI,Math.atan2(b[1],b[0])*180/Math.PI];renderExperiment();});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='astral-vector-cue'||state.exp!==1||state.page!=='experiments')return;const {a,b}=e.data;if(![a,b].every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&Math.hypot(...v)<=10))return;state.lengths=[Math.hypot(...a),Math.hypot(...b)];state.angles=[Math.atan2(a[1],a[0])*180/Math.PI,Math.atan2(b[1],b[0])*180/Math.PI];renderExperiment();window.parent.postMessage({type:'astral-vector-ack',a,b},location.origin);});
+
+if(window.parent!==window)window.parent.postMessage({type:'astral-vector-ready',version:'0.4.1'},location.origin);
