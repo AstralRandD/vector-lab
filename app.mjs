@@ -16,7 +16,7 @@ const blurbs=[
  'Investigate the divergence of the gradient and its importance in physical field equations.',
  'Meet the four Maxwell equations as applications of divergence, curl and integral theorems.'
 ];
-const state={page:'experiments',exp:new URLSearchParams(location.search).get('podcast')==='11'?11:new URLSearchParams(location.search).has('podcast')?1:5,theoryChapter:'F1',field:'vortex',scalar:'bowl',strength:1,showVectors:true,showStreamlines:false,showWheel:true,showCurl:true,showCalculations:true,point:{x:.8,y:.4},angles:[45,150],lengths:[1.6,1.15],phase:0,question:null,score:{correct:0,attempted:0},lastTime:0};
+const state={page:'experiments',exp:new URLSearchParams(location.search).get('podcast')==='11'?11:new URLSearchParams(location.search).has('podcast')?1:1,theoryChapter:'F1',field:'vortex',scalar:'bowl',strength:1,showVectors:true,showStreamlines:false,showWheel:true,showCurl:true,showCalculations:true,point:{x:.8,y:.4},angles:[45,150],lengths:[1.6,1.15],phase:0,question:null,score:{correct:0,attempted:0},lastTime:0};
 const main=document.querySelector('#main'),enav=document.querySelector('#experiment-nav'),nav=document.querySelector('#main-nav');
 const isAvailable=n=>n>=1&&n<=11;
 const safePoint=(p)=>({x:Math.min(2.05,Math.max(-2.05,p.x)),y:Math.min(2.05,Math.max(-2.05,p.y))});
